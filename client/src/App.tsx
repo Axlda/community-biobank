@@ -4,9 +4,11 @@ import FadeContent from './components/FadeContent'
 
 function Home() {
   return (
-    <>
+    <FadeContent trigger="mount" duration={0.8} delay={0.2}>
       <section className="max-w-3xl py-10 sm:py-16" aria-labelledby="home-title">
-        <p className="font-medium text-emerald-800">Sarajevo, Bosnia and Herzegovina</p>
+        <p className="font-medium text-emerald-800">
+          Sarajevo, Bosnia and Herzegovina
+        </p>
         <h1
           id="home-title"
           className="mt-3 text-4xl font-semibold tracking-tight sm:text-6xl"
@@ -48,17 +50,15 @@ function Home() {
         </section>
       </div>
 
-      <FadeContent duration={0.45}>
-        <section className="mt-12 border-t border-stone-300 pt-8">
-          <h2 className="text-2xl font-semibold">Taking part is your choice</h2>
-          <p className="mt-3 max-w-xl leading-relaxed text-stone-700">
-            You can browse medication resources without joining a study.
-            If a study interests you, you can ask the team for more information
-            and decide whether to take part later.
-          </p>
-        </section>
-      </FadeContent>
-    </>
+      <section className="mt-12 border-t border-stone-300 pt-8">
+        <h2 className="text-2xl font-semibold">Taking part is your choice</h2>
+        <p className="mt-3 max-w-xl leading-relaxed text-stone-700">
+          You can browse medication resources without joining a study.
+          If a study interests you, you can ask the team for more information
+          and decide whether to take part later.
+        </p>
+      </section>
+    </FadeContent>
   )
 }
 
