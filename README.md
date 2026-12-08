@@ -17,6 +17,6 @@ consent, sample records, and access permissions can be managed.
 
 ## Team
 
-- [Luka] 
-- [Abdulkader] 
-- [Muhamed] 
+- Luka 
+- Abdulkader 
+- Muhamed 
