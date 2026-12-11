@@ -1,51 +1,63 @@
+import Icon from '../components/Icon'
+
 const questions = [
   {
-    question: 'Where would I receive the study medication?',
-    answer: 'In this project, Community Biobank is the site for study visits and for receiving study medication when it is part of your assigned group. The study team explains the schedule and what each visit involves.',
+    id: 'study-medication',
+    question: 'Where would I receive study medication?',
+    answer: 'Enrolled participants attend their study visits at the biobank in Sarajevo. If your assigned group includes study medication, the study team provides it at the biobank.',
+    href: '/recruiting',
+    linkText: 'Browse recruiting studies',
   },
   {
-    question: 'Does an invitation mean I can pick up medication?',
-    answer: 'An invitation means the study team wants to screen you. The team checks eligibility and explains the study before you decide whether to enroll.',
+    id: 'screening',
+    question: 'What does a screening invitation mean?',
+    answer: 'It means the study team wants to meet with you to check eligibility and explain the study. If you are eligible after screening, you can decide whether to enroll.',
+    href: '/applications',
+    linkText: 'Check your application status',
   },
   {
-    question: 'What information do I need to apply?',
-    answer: 'The application asks for age, diagnosis status, relevant medical history, and current medications if applicable. Use fictional information in this classroom demo.',
+    id: 'application-info',
+    question: 'What information does the application ask for?',
+    answer: 'The form asks for age, diagnosis status, relevant medical history, and optional current medications. Use fictional information for every field in this classroom demo.',
+    href: '/recruiting',
+    linkText: 'Find a study and apply',
   },
   {
-    question: 'How do I see or cancel my application?',
-    answer: 'Open My Applications in the Trial Demo. You can withdraw a submitted application or decline an invitation there. If the reviewer cancels an invitation, the updated status appears in the same place.',
+    id: 'check-or-cancel',
+    question: 'How do I check or cancel my application?',
+    answer: 'Log in as a patient and open My Applications. You can see the latest decision and cancel an active application. If the study team withdraws an invitation, the status updates there.',
+    href: '/applications',
+    linkText: 'Open My Applications',
+  },
+  {
+    id: 'expenses',
+    question: 'Will a study cover my time or travel expenses?',
+    answer: 'Compensation varies by study. The study page shows what is offered and when, in a dedicated section. Eligibility is based on the study’s criteria.',
+    href: '/recruiting',
+    linkText: 'See recruiting study details',
   },
 ]
 
 export default function MedicationHelp() {
+  const topic = window.location.hash.slice(1)
+
   return (
-    <section className="max-w-3xl space-y-5" aria-labelledby="faq-title">
-      <h1 id="faq-title" className="text-4xl font-semibold tracking-tight">
-        Questions &amp; answers
-      </h1>
-      <p className="text-lg text-stone-700">
-        How applying, screening, and study visits work at Community Biobank.
-      </p>
+    <section className="container page-content narrow">
+      <header className="page-heading">
+        <h1>Questions &amp; answers</h1>
+        <p>How applying, screening, and study visits work at Community Biobank.</p>
+      </header>
 
-      {questions.map(({ question, answer }) => (
-        <details key={question} className="faq-item">
-          <summary className="faq-question">{question}</summary>
-          <p className="faq-answer px-5 pb-5 leading-relaxed text-stone-700 sm:px-6">
-            {answer}
-          </p>
-        </details>
-      ))}
-
-      <div className="flex flex-wrap gap-4">
-        <a
-          className="rounded-md bg-emerald-900 px-4 py-2 font-medium text-white hover:bg-emerald-800"
-          href="/studies"
-        >
-          Browse studies
-        </a>
-        <a className="rounded-md border border-stone-400 px-4 py-2 font-medium" href="/applications">
-          Open trial demo
-        </a>
+      <div className="faq-list">
+        {questions.map(({ id, question, answer, href, linkText }) => (
+          <details key={id} id={id} open={topic === id || undefined}>
+            <summary>{question}<Icon name="chevron" /></summary>
+            <div className="faq-answer">
+              <p>{answer}</p>
+              <a className="text-link inline-link" href={href}>{linkText}<Icon name="arrow" /></a>
+            </div>
+          </details>
+        ))}
       </div>
     </section>
   )

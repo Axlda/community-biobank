@@ -1,45 +1,53 @@
 import { useContext } from 'react'
+import { type User } from '../api'
 import { ThemeContext } from '../ThemeContext'
+import Icon from './Icon'
 
-const links = [
-  { href: '/medication-help', label: 'Q&A' },
-  { href: '/studies', label: 'Research studies' },
-  { href: '/applications', label: 'Trial demo' },
-]
+type Props = {
+  path: string
+  recruitingDetail: boolean
+  onLogin: () => void
+  onLogout: () => void
+  user: User | null
+  loggingOut: boolean
+}
 
-export default function Header({ path }: { path: string }) {
+export default function Header({ path, recruitingDetail, onLogin, onLogout, user, loggingOut }: Props) {
   const { dark, toggleTheme } = useContext(ThemeContext)
+  const links = [
+    { href: '/', title: 'Overview', active: path === '/' },
+    { href: '/recruiting', title: 'Be a volunteer', active: path === '/recruiting' || recruitingDetail },
+    { href: '/studies', title: 'Study Library', active: path.startsWith('/studies') && !recruitingDetail },
+    user?.role === 'admin'
+      ? { href: '/admin', title: 'Admin dashboard', active: path === '/admin' }
+      : { href: '/applications', title: 'My Applications', active: path === '/applications' },
+    { href: '/qa', title: 'Q&A', active: path === '/qa' || path === '/medication-help' },
+  ]
 
   return (
-    <header className="border-b border-stone-300 bg-white">
-      <nav
-        aria-label="Main navigation"
-        className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-5"
-      >
-        <a href="/" className="text-lg font-semibold text-emerald-900">Community Biobank</a>
-
-        <div className="flex flex-wrap items-center gap-2 text-sm">
-  {links.map(({ href, label }) => (
-    <a
-      key={href}
-      href={href}
-      aria-current={path === href || path.startsWith(href + '/') ? 'page' : undefined}
-      className="ui-button"
-    >
-      {label}
-    </a>
-  ))}
-
-  <button
-    type="button"
-    aria-pressed={dark}
-    onClick={toggleTheme}
-    className="ui-button"
-  >
-    Dark mode
-  </button>
-</div>
-      </nav>
+    <header className="site-header">
+      <div className="container header-inner">
+        <a className="wordmark" href="/">
+          <span className="wordmark-icon"><Icon name="mark" size={22} /></span>
+          Community Biobank
+        </a>
+        <nav className="site-nav" aria-label="Main navigation">
+          {links.map(({ href, title, active }) => (
+            <a key={href} href={href} aria-current={active ? 'page' : undefined}>{title}</a>
+          ))}
+        </nav>
+        <div className="header-actions">
+          <button className="icon-button theme-switch" type="button" onClick={toggleTheme}
+            title={dark ? 'Switch to light mode' : 'Switch to dark mode'}
+            aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}>
+            <Icon name={dark ? 'sun' : 'moon'} size={19} />
+          </button>
+          {user
+            ? <button className="button button-secondary header-login" type="button" disabled={loggingOut}
+                onClick={onLogout}>{loggingOut ? 'Signing out…' : 'Sign out'}</button>
+            : <button className="button button-secondary header-login" type="button" onClick={onLogin}>Log in</button>}
+        </div>
+      </div>
     </header>
   )
 }

@@ -1,60 +1,90 @@
-import FadeContent from '../components/FadeContent'
-export default function Home() {
+import Icon from '../components/Icon'
+import type { StudyCatalog } from '../hooks/useStudies'
+
+export default function Home({ catalog }: { catalog: StudyCatalog }) {
+  const recruiting = catalog.status === 'ready' ? catalog.studies.filter(study => study.status === 'Recruiting') : []
+  const completed = catalog.status === 'ready' ? catalog.studies.filter(study => study.status === 'Completed') : []
+  const featured = recruiting[0]
+
   return (
-    <FadeContent trigger="mount" duration={0.8} delay={0.2}>
-      <section className="max-w-3xl py-10 sm:py-16" aria-labelledby="home-title">
-        <p className="font-medium text-emerald-800">
-          Sarajevo, Bosnia and Herzegovina
-        </p>
-        <h1
-          id="home-title"
-          className="mt-3 text-4xl font-semibold tracking-tight sm:text-6xl"
-        >
-          Help with medication costs and a guide to health research
-        </h1>
-        <p className="mt-5 max-w-xl text-lg leading-relaxed text-stone-700">
-          Find out where to ask about medication costs, or learn what taking
-          part in a research study could involve.
-        </p>
+    <>
+      <section className="home-hero">
+        <div className="container">
+          <div className="hero-grid">
+            <div className="hero-copy">
+              <p className="eyebrow"><Icon name="pin" size={17} /> Sarajevo, Bosnia and Herzegovina</p>
+              <h1>Connecting local volunteers with health research.</h1>
+              <p className="hero-description">
+                Explore recruiting studies, learn what a visit to the biobank would involve,
+                and read public findings from completed research.
+              </p>
+              <div className="button-row hero-actions">
+                <a className="button button-primary" href="/recruiting">Be a volunteer <Icon name="arrow" /></a>
+                <a className="button button-secondary" href="/studies">Explore study library</a>
+                <a className="text-link" href="/qa">How participation works</a>
+              </div>
+            </div>
+            <figure className="hero-image">
+              <img src="/images/sarajevo-research.webp" alt="Illustration of a research building overlooking Sarajevo" width="1240" height="930" fetchPriority="high" />
+              <figcaption>
+                <span>Community Biobank</span>
+                <small>Illustrative study site in Sarajevo</small>
+              </figcaption>
+            </figure>
+          </div>
+
+          <dl className="hero-facts">
+            <div><dt>Study site</dt><dd>Sarajevo, BiH</dd><dd>In-person screening and study visits</dd></div>
+            <div><dt>Volunteer opportunities</dt>
+              <dd>{catalog.status === 'ready' ? `${recruiting.length} recruiting ${recruiting.length === 1 ? 'study' : 'studies'}` : 'Recruiting studies'}</dd>
+              <dd>Fictional classroom trial</dd>
+            </div>
+            <div><dt>Public archive</dt>
+              <dd>{catalog.status === 'ready' ? `${completed.length} completed ${completed.length === 1 ? 'study' : 'studies'}` : 'Completed studies'}</dd>
+              <dd>Methods and public findings</dd>
+            </div>
+            <div><dt>Public access</dt><dd>Browse without signing in</dd><dd>Log in to apply or review</dd></div>
+          </dl>
+        </div>
       </section>
 
-      <div className="grid gap-5 md:grid-cols-2">
-        <section className="rounded-xl border border-stone-300 bg-white p-6 sm:p-8">
-          <h2 className="text-2xl font-semibold">Medication help</h2>
-          <p className="mt-3 leading-relaxed text-stone-700">
-            Find resources you can use without an account or taking part in research.
-          </p>
-          <a
-            href="/medication-help"
-            className="mt-6 inline-block rounded-md bg-emerald-900 px-4 py-2.5 font-medium text-white hover:bg-emerald-800"
-          >
-            Find medication help
-          </a>
-        </section>
+      <section className="pathways-section">
+        <div className="container">
+          <h2>Take part or explore the findings</h2>
+          <div className="pathways-grid">
+            <article className="pathway-card">
+              <img src="/images/volunteer-consultation.webp" alt="A study coordinator talking with a volunteer at a clinic" width="1200" height="800" loading="lazy" />
+              <div className="pathway-copy">
+                <p className="eyebrow"><Icon name="users" /> For patients and volunteers</p>
+                <h3>Find a recruiting study and apply for screening</h3>
+                <p>See who can apply, what a study visit involves, and whether the study covers time or travel costs.</p>
+                <div className="pathway-actions">
+                  {featured && <p><span>Featured fictional study</span><strong>{featured.title}</strong></p>}
+                  <div className="button-row">
+                    <a className="button button-navy" href={featured ? `/studies/${featured.id}` : '/recruiting'}>
+                      {featured ? 'View study details' : 'Browse recruiting studies'} <Icon name="arrow" />
+                    </a>
+                    <a className="text-link" href="/applications">My Applications</a>
+                  </div>
+                </div>
+              </div>
+            </article>
 
-        <section className="rounded-xl border border-stone-300 bg-white p-6 sm:p-8">
-          <h2 className="text-2xl font-semibold">Research studies</h2>
-          <p className="mt-3 leading-relaxed text-stone-700">
-            Learn about sample donation, clinical trials, and the costs to ask
-            about before deciding whether to participate.
-          </p>
-          <a
-            href="/studies"
-            className="mt-6 inline-block rounded-md border border-emerald-900 px-4 py-2.5 font-medium text-emerald-900 hover:bg-emerald-50"
-          >
-            Explore research studies
-          </a>
-        </section>
-      </div>
-
-      <section className="mt-12 border-t border-stone-300 pt-8">
-        <h2 className="text-2xl font-semibold">Taking part is your choice</h2>
-        <p className="mt-3 max-w-xl leading-relaxed text-stone-700">
-          You can browse medication resources without joining a study.
-          If a study interests you, you can ask the team for more information
-          and decide whether to take part later.
-        </p>
+            <article className="pathway-card">
+              <img src="/images/research-laboratory.webp" alt="A researcher organizing sample tubes in a laboratory" width="1200" height="800" loading="lazy" />
+              <div className="pathway-copy">
+                <p className="eyebrow"><Icon name="book" /> For outside researchers</p>
+                <h3>Search completed studies and read their findings</h3>
+                <p>Search by title or topic to find methods, summaries of results, and links to original papers when available.</p>
+                <div className="pathway-actions">
+                  <p><span>Public Study Library</span><strong>Published studies and labeled fictional examples</strong></p>
+                  <a className="button button-primary" href="/studies">Search public library <Icon name="arrow" /></a>
+                </div>
+              </div>
+            </article>
+          </div>
+        </div>
       </section>
-    </FadeContent>
+    </>
   )
 }

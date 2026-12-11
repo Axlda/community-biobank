@@ -1,9 +1,17 @@
 export default function Footer() {
   return (
-     <footer className="border-t border-stone-300">
-        <p className="mx-auto max-w-6xl px-5 py-5 text-sm text-stone-700">
-          Community Biobank · CS412 student prototype
-        </p>
-      </footer>
+    <footer className="site-footer">
+      <div className="container footer-inner">
+        <div>
+          <a className="footer-brand" href="/">Community Biobank</a>
+          <p>CS412 classroom prototype · Sarajevo, Bosnia and Herzegovina</p>
+        </div>
+        <nav aria-label="Footer navigation">
+          <a href="/recruiting">Be a volunteer</a>
+          <a href="/studies">Study Library</a>
+          <a href="/qa">Q&A</a>
+        </nav>
+      </div>
+    </footer>
   )
 }

@@ -1,0 +1,115 @@
+const assert = require('node:assert/strict')
+const { once } = require('node:events')
+const { mkdtemp, rm } = require('node:fs/promises')
+const { tmpdir } = require('node:os')
+const { join } = require('node:path')
+const { test } = require('node:test')
+const { createApp } = require('../index.cjs')
+
+const patient = { role: 'patient', username: 'patient_1', password: process.env.DEMO_PATIENT_PASSWORD || 'Patient123' }
+const admin = { role: 'admin', username: 'admin_1', password: process.env.DEMO_ADMIN_PASSWORD || 'Reviewer123' }
+const application = {
+  studyId: 2,
+  age: 46,
+  diagnosis: 'Type 2 diabetes',
+  history: 'Fictional history for a classroom demonstration.',
+}
+
+async function runServer(file) {
+  const { app, db } = createApp(file)
+  const server = app.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  const base = `http://127.0.0.1:${server.address().port}`
+
+  return {
+    async request(path, options = {}) {
+      const { body, cookie, method } = options
+      const response = await fetch(base + '/api' + path, {
+        method,
+        headers: {
+          ...(body ? { 'Content-Type': 'application/json' } : {}),
+          ...(cookie ? { Cookie: cookie } : {}),
+        },
+        body: body ? JSON.stringify(body) : undefined,
+      })
+      return {
+        status: response.status,
+        cookie: response.headers.get('set-cookie')?.split(';')[0],
+        data: response.status === 204 ? undefined : await response.json(),
+      }
+    },
+
+    async close() {
+      await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()))
+      db.close()
+    },
+  }
+}
+
+test('demo accounts enforce their roles and persist screening decisions until an admin reset', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'biobank-test-'))
+  const file = join(dir, 'demo.sqlite')
+  let server = await runServer(file)
+  t.after(async () => {
+    await server.close()
+    await rm(dir, { recursive: true, force: true })
+  })
+
+  const login = (body, cookie) => server.request('/session', { method: 'POST', body, cookie })
+  assert.equal((await login({ ...patient, role: 'admin' })).status, 401)
+  assert.equal((await login({ ...admin, role: 'patient' })).status, 401)
+  assert.equal((await server.request('/applications')).status, 401)
+  assert.equal((await server.request('/studies')).status, 200)
+
+  const patientSession = await login(patient)
+  assert.equal(patientSession.data.user.role, 'patient')
+  const patientCookie = patientSession.cookie
+  const adminSession = await login(admin)
+  assert.equal(adminSession.data.user.role, 'admin')
+  const adminCookie = adminSession.cookie
+
+  const patientRequest = (path, options) => server.request(`/applications${path}`, { ...options, cookie: patientCookie })
+  const adminRequest = (path, options) => server.request(`/admin/applications${path}`, { ...options, cookie: adminCookie })
+
+  assert.equal((await server.request('/admin/applications', { cookie: patientCookie })).status, 403)
+  assert.equal((await server.request('/applications', { cookie: adminCookie })).status, 403)
+  assert.equal((await server.request('/admin/applications', {
+    method: 'DELETE', body: { confirm: true }, cookie: patientCookie,
+  })).status, 403)
+  assert.equal((await patientRequest('', { method: 'POST', body: { ...application, studyId: 3 } })).status, 400)
+
+  const attempts = await Promise.all([
+    patientRequest('', { method: 'POST', body: application }),
+    patientRequest('', { method: 'POST', body: application }),
+  ])
+  assert.deepEqual(attempts.map(result => result.status).sort(), [201, 409])
+  const id = attempts.find(result => result.status === 201).data.application.id
+  assert.equal((await adminRequest('')).data.applications[0].status, 'submitted')
+
+  const decide = (status, applicationId = id) => adminRequest(`/${applicationId}`, { method: 'PATCH', body: { status } })
+  assert.equal((await decide('invitation_cancelled')).status, 409)
+  assert.equal((await decide('invited')).status, 200)
+
+  await server.close()
+  server = await runServer(file)
+  assert.equal((await patientRequest('')).data.applications[0].status, 'invited')
+  assert.equal((await decide('invitation_cancelled')).status, 200)
+  assert.equal((await patientRequest('')).data.applications[0].status, 'invitation_cancelled')
+
+  const second = (await patientRequest('', { method: 'POST', body: application })).data.application.id
+  assert.equal((await decide('ineligible', second)).status, 200)
+  assert.equal((await patientRequest('')).data.applications.find(item => item.id === second).status, 'ineligible')
+
+  const third = (await patientRequest('', { method: 'POST', body: application })).data.application.id
+  assert.equal((await patientRequest(`/${third}/withdraw`, { method: 'PATCH', body: {} })).status, 200)
+  assert.equal((await adminRequest('')).data.applications.find(item => item.id === third).status, 'withdrawn')
+
+  assert.equal((await adminRequest('', { method: 'DELETE', body: { confirm: false } })).status, 400)
+  assert.equal((await adminRequest('', { method: 'DELETE', body: { confirm: true } })).data.count, 3)
+  assert.deepEqual((await patientRequest('')).data.applications, [])
+  assert.deepEqual((await adminRequest('')).data.applications, [])
+  assert.equal((await server.request('/studies')).data.length, 3)
+
+  assert.equal((await server.request('/session', { method: 'DELETE', body: {}, cookie: adminCookie })).status, 204)
+  assert.equal((await adminRequest('')).status, 401)
+})

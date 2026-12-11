@@ -11,11 +11,12 @@ export type Study = {
   methods: string
   findings?: string
   paperUrl?: string
+  visits?: string
   eligibility?: string
   compensation?: string
 }
 
-type State =
+export type StudyCatalog =
   | { status: 'loading' }
   | { status: 'ready'; studies: Study[] }
   | { status: 'error'; message: string }
@@ -24,7 +25,7 @@ type Action =
   | { type: 'loaded'; studies: Study[] }
   | { type: 'failed'; message: string }
 
-function reducer(_state: State, action: Action): State {
+function reducer(_state: StudyCatalog, action: Action): StudyCatalog {
   switch (action.type) {
     case 'loaded':
       return { status: 'ready', studies: action.studies }

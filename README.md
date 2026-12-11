@@ -1,63 +1,68 @@
 # Community Biobank
 
-Community Biobank is a student web application for CS412 Web Application Development at the International University of Sarajevo. It helps people explore health studies, apply for trial screening, and read findings from completed research.
+Community Biobank is a CS412 Web Application Development classroom prototype at the International University of Sarajevo. Volunteers can browse recruiting studies, apply for screening with fictional information, and track a screening decision. The Study Library is public and includes published papers and labeled fictional examples.
 
-The project models the biobank as the site for study visits and for receiving assigned study medication after enrollment. The classroom demo uses fictional trial applications.
-
-## Features
-
-- **Research studies:** Search by title or topic. Completed study pages show the methods, key findings, and a link to the original paper when available. Fictional studies are clearly labeled.
-- **Patient view:** Submit a fictional trial application, check its status in **My Applications**, or cancel an active application.
-- **Reviewer view:** Review applications, invite applicants for screening, mark them as ineligible, or cancel an invitation.
-- **Q&A:** Learn how applications, screening, and study visits work.
-- **Light and dark mode:** Change the theme from the navigation bar.
+In the prototype, enrolled participants would attend visits at the biobank in Sarajevo and receive study medication there if it were part of their assigned group. The recruiting study, applications, and website photography are illustrative. Use fictional information throughout the demo.
 
 ## Run locally
 
-Use Node.js 24 and npm. Open two terminals from the repository root.
-
-**Terminal 1 — Backend**
+Use Node.js 24 and npm. From the repository root, install both sets of dependencies.
 
 ```bash
-cd server
-npm install
-node index.cjs
+npm --prefix server ci
+npm --prefix client ci
 ```
 
-The backend initializes the SQLite study catalog. The API is available at `http://localhost:3001/api/studies`.
-
-**Terminal 2 — Frontend**
+Start the API and frontend in separate terminals.
 
 ```bash
-cd client
-npm install
-npm run dev
+npm --prefix server start
 ```
 
-Open the local URL printed by Vite.
+```bash
+npm --prefix client run dev
+```
 
-## Demo walkthrough
+Open the local URL printed by Vite. Vite proxies API requests to port 3001. SQLite creates `server/biobank.db` on first run.
 
-1. Open **Research studies** and search for `diabetes`. Open the **Diabetes Prevention Program** to read its methods and findings.
-2. Open the fictional **Community Treatment Study** and select **Apply to this demo trial**.
-3. Sign in as a patient with `patient_1` and `Patient123`, then submit an application using fictional information.
-4. Log out, select **Log in as admin**, and sign in with `admin_1` and `Reviewer123`. Select **Invite for screening**.
-5. Log out and return to **Patient login**. Open **My Applications** to see the decision.
-6. To demonstrate cancellation, withdraw the application as the patient or cancel the invitation as the reviewer.
+To build and serve the frontend and API together, run these commands from the repository root and open [http://localhost:3001](http://localhost:3001).
 
-The login forms accept any fictional username and password that meet the displayed rules. Applications are stored in the current browser. Use a fresh private window to start with an empty application history.
+```bash
+npm --prefix client run build
+npm --prefix server start
+```
 
-## Technical implementation
+## Demo accounts
 
-| Technology or concept | Where it is used |
-| --- | --- |
-| React, TypeScript, Vite, Tailwind CSS | Frontend and styling |
-| Express and SQLite | Study catalog and `/api/studies` endpoint |
-| `useState` | Study search, login form, and application state |
-| `useRef` | Returns focus to the search field after clearing it and manages focus in the login modal |
-| Props | Pass study data to reusable cards and detail views |
-| `useReducer`, `useEffect`, and a custom hook | Fetch studies and manage loading, success, and error states in `useStudies` |
-| Theme Context | Shares the selected theme across the application |
+| Role | Username | Password |
+| --- | --- | --- |
+| Patient | `patient_1` | `Patient123` |
+| Admin | `admin_1` | `Reviewer123` |
+
+These are classroom credentials. Set `DEMO_PATIENT_PASSWORD` and `DEMO_ADMIN_PASSWORD` to override them. When hosting behind HTTPS, set `SESSION_COOKIE_SECURE=1`. Use `BIOBANK_DB_PATH` to start an independent demo database.
+
+## Presentation walkthrough
+
+1. Open **Q&A** and expand the questions about study medication and screening. Follow an in-site link to **Be a volunteer**.
+2. Open **Community Treatment Study**. Show eligibility, what visits involve, and compensation. Select **Apply for screening**, log in as a patient, and enter fictional information. The patient sees **Pending review** in **My Applications**.
+3. Sign out. Open **Log in** in the header and select **Log in as admin**. Open the patient’s application and choose **Invite for screening**, or **Mark as ineligible** when appropriate.
+4. Sign back in as the patient and show the decision in **My Applications**. The patient can cancel an active application. The admin can withdraw an existing invitation.
+5. Open the public **Study Library** and search for `diabetes`. Point out the fictional **Community Health Sample Study** in the topic matches. Open the published **Diabetes Prevention Program** to read its methods, findings, and original-paper link.
+
+To start over, use **Clear all applications** in the admin dashboard and confirm the reset. It deletes the fictional applications and decisions. The study catalog and demo accounts remain available. Applications from the earlier browser-only demo stay local to that browser and are not imported into SQLite.
+
+## Implementation and checks
+
+- React and TypeScript render the public pages, role-specific application views, and login dialog.
+- Vite and Tailwind CSS provide the client build and base styles. Theme Context shares the light or dark theme across pages.
+- The study catalog hook uses a reducer for loading, success, and error states. The library matches terms across study titles, summaries, and topics.
+- Express verifies demo credentials and role permissions on the server. An HTTP-only session cookie identifies each login. SQLite persists sessions, applications, and status changes.
+
+```bash
+npm --prefix client run lint
+npm --prefix client run build
+npm --prefix server test
+```
 
 ## Team
 

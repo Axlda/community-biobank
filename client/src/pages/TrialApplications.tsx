@@ -1,279 +1,279 @@
-import { useState, type FormEvent } from 'react'
-import TrialLoginDialog, { type TrialRole } from '../components/TrialLoginDialog'
+import { useEffect, useState } from 'react'
+import { api, errorMessage, type User } from '../api'
+import Dialog from '../components/Dialog'
+import Icon from '../components/Icon'
 
-const storageKey = 'community-biobank-demo-applications'
-const conditions = ['Type 2 diabetes', 'Another condition', 'No diagnosis'] as const
+const statuses = {
+  submitted: {
+    title: 'Pending review',
+    message: 'Your application is with the study team. Check here for the screening decision.',
+    tone: 'amber',
+    icon: 'clock',
+  },
+  invited: {
+    title: 'Invited for screening',
+    message: 'The study team has invited you to a screening visit at Community Biobank. Eligibility and enrollment are discussed at screening.',
+    tone: 'green',
+    icon: 'check',
+  },
+  ineligible: {
+    title: 'Not eligible',
+    message: 'The study team determined that your fictional application did not meet the study’s eligibility criteria.',
+    tone: 'neutral',
+    icon: 'info',
+  },
+  withdrawn: {
+    title: 'Application canceled',
+    message: 'You canceled this application. You can browse recruiting studies if you want to apply again.',
+    tone: 'neutral',
+    icon: 'close',
+  },
+  invitation_cancelled: {
+    title: 'Invitation withdrawn',
+    message: 'The study team withdrew the screening invitation.',
+    tone: 'neutral',
+    icon: 'info',
+  },
+} as const
 
-type Status =
-  | 'Submitted'
-  | 'Invited for screening'
-  | 'Not eligible'
-  | 'Withdrawn by patient'
-  | 'Invitation cancelled'
+type Status = keyof typeof statuses
 
 type Application = {
   id: string
-  age: number | null
-  condition: string
+  studyId: number
+  studyTitle: string
+  age: number
+  diagnosis: string
   history: string
   medications: string
   status: Status
+  submittedAt: string
+  updatedAt: string
 }
 
-function readApplications(): Application[] {
-  try {
-    const saved = JSON.parse(localStorage.getItem(storageKey) ?? '[]')
-    if (Array.isArray(saved)) return saved
+type Confirmation = { kind: 'reset' } | { kind: 'withdraw'; application: Application }
 
-    // Convert the two preset records from the original role-switch demo.
-    return (['a', 'b'] as const).flatMap(id => {
-      const status = saved?.[id]
-      if (
-        status !== 'Submitted' &&
-        status !== 'Invited for screening' &&
-        status !== 'Not eligible'
-      ) return []
+type Decision = 'invited' | 'ineligible' | 'invitation_cancelled'
 
-      return [{
-        id,
-        age: null,
-        condition: id === 'a' ? 'Type 2 diabetes' : 'No diagnosis',
-        history: 'Preset profile from the previous demo.',
-        medications: '',
-        status,
-      }]
-    })
-  } catch {
-    return []
-  }
+const dateFormat = new Intl.DateTimeFormat('en-GB', {
+  dateStyle: 'medium',
+  timeStyle: 'short',
+  timeZone: 'Europe/Sarajevo',
+})
+
+function StatusBadge({ status }: { status: Status }) {
+  const { title, tone, icon } = statuses[status]
+  return <span className={`tag status-tag tag-${tone}`}><Icon name={icon} size={16} /> {title}</span>
 }
 
-const card = 'space-y-4 rounded-xl border border-stone-300 bg-white p-5 sm:p-6'
-const field = 'mt-1 w-full rounded-md border border-stone-400 bg-white px-3 py-2'
-const primary = 'rounded-md bg-emerald-900 px-4 py-2 font-medium text-white hover:bg-emerald-800'
-const secondary = 'rounded-md border border-stone-400 px-4 py-2 font-medium'
+function ApplicationDetails({ item }: { item: Application }) {
+  return (
+    <dl className="application-details">
+      <div><dt>Fictional age</dt><dd>{item.age}</dd></div>
+      <div><dt>Diagnosis status</dt><dd>{item.diagnosis}</dd></div>
+      <div><dt>Current medications</dt><dd>{item.medications || 'None listed'}</dd></div>
+      <div className="history-detail"><dt>Medical history</dt><dd>{item.history}</dd></div>
+    </dl>
+  )
+}
 
-export default function TrialApplications() {
-  const [role, setRole] = useState<TrialRole | null>(null)
-  const [showLogin, setShowLogin] = useState(true)
-  const [applications, setApplications] = useState(readApplications)
+export default function TrialApplications({ user }: { user: User }) {
+  const admin = user.role === 'admin'
+  const endpoint = admin ? '/api/admin/applications' : '/api/applications'
+  const [applications, setApplications] = useState<Application[]>([])
+  const [loadKey, setLoadKey] = useState(0)
+  const [loadedKey, setLoadedKey] = useState(-1)
+  const [loadError, setLoadError] = useState('')
   const [error, setError] = useState('')
-  const [showPassword, setShowPassword] = useState(false)
-
-
-  const hasActiveApplication = applications.some(
-    item => item.status === 'Submitted' || item.status === 'Invited for screening',
+  const [feedback, setFeedback] = useState(
+    !admin && new URLSearchParams(window.location.search).get('submitted') === '1' ? 'Application submitted.' : '',
   )
+  const [busy, setBusy] = useState(false)
+  const [confirmation, setConfirmation] = useState<Confirmation | null>(null)
+  const loading = loadedKey !== loadKey
 
-  function save(next: Application[]) {
+  useEffect(() => {
+    const controller = new AbortController()
+    api<{ applications: Application[] }>(endpoint, { signal: controller.signal })
+      .then(data => {
+        if (!controller.signal.aborted) {
+          setApplications(data.applications)
+          setLoadError('')
+        }
+      })
+      .catch(error => {
+        if (!controller.signal.aborted) setLoadError(errorMessage(error))
+      })
+      .finally(() => { if (!controller.signal.aborted) setLoadedKey(loadKey) })
+    return () => controller.abort()
+  }, [endpoint, loadKey])
+
+  function refresh() {
+    setFeedback('')
+    setError('')
+    setLoadKey(value => value + 1)
+  }
+
+  function update(application: Application) {
+    setApplications(items => items.map(item => item.id === application.id ? application : item))
+    setFeedback(`Application updated. ${statuses[application.status].title}.`)
+  }
+
+  async function runAction(action: () => Promise<void>) {
+    setBusy(true)
+    setFeedback('')
+    setError('')
     try {
-      localStorage.setItem(storageKey, JSON.stringify(next))
-      setApplications(next)
-      setError('')
-      return true
-    } catch {
-      setError('This browser could not save your demo changes.')
-      return false
+      await action()
+      setConfirmation(null)
+    } catch (error) {
+      setError(errorMessage(error))
+    } finally {
+      setBusy(false)
     }
   }
 
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (hasActiveApplication) return
-
-    const form = event.currentTarget
-    const fields = new FormData(form)
-    const age = Number(fields.get('age'))
-    const condition = String(fields.get('condition') ?? '')
-    const history = String(fields.get('history') ?? '').trim()
-    const medications = String(fields.get('medications') ?? '').trim()
-
-    if (
-      !Number.isInteger(age) || age < 1 || age > 120 ||
-      !conditions.some(option => option === condition) || !history
-    ) {
-      setError('Enter a fictional age, diagnosis status, and relevant medical history.')
-      return
-    }
-
-    const saved = save([
-      { id: crypto.randomUUID(), age, condition, history, medications, status: 'Submitted' },
-      ...applications,
-    ])
-
-    if (saved) form.reset()
+  function recordDecision(id: string, status: Decision) {
+    void runAction(async () => {
+      const { application } = await api<{ application: Application }>(`${endpoint}/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status }),
+      })
+      update(application)
+    })
   }
 
-  function changeStatus(id: string, status: Status) {
-    save(applications.map(item => item.id === id ? { ...item, status } : item))
+  function confirm() {
+    if (!confirmation) return
+    void runAction(async () => {
+      if (confirmation.kind === 'reset') {
+        const { count } = await api<{ count: number }>(endpoint, {
+          method: 'DELETE',
+          body: JSON.stringify({ confirm: true }),
+        })
+        setApplications([])
+        setFeedback(`Cleared ${count} demo ${count === 1 ? 'application' : 'applications'}.`)
+      } else {
+        const { application } = await api<{ application: Application }>(`${endpoint}/${confirmation.application.id}/withdraw`, {
+          method: 'PATCH',
+          body: '{}',
+        })
+        update(application)
+      }
+    })
   }
 
-  if (!role) {
-  return (
-    <section className="max-w-3xl space-y-5">
-      <a className="text-sm font-medium underline" href="/studies/2">
-        Back to the demo trial
-      </a>
-      <h1 className="text-4xl font-semibold tracking-tight">Trial applications</h1>
-      <p className="text-stone-700">
-        Sign in to use the Community Treatment Study demo.
-      </p>
-      <button className="ui-button" type="button" onClick={() => setShowLogin(true)}>
-        Log in to trial demo
-      </button>
+  function closeConfirmation() {
+    setConfirmation(null)
+    setError('')
+  }
 
-      {showLogin && (
-        <TrialLoginDialog
-          onClose={() => setShowLogin(false)}
-          onLogin={nextRole => {
-            setRole(nextRole)
-            setShowLogin(false)
-          }}
-        />
-      )}
-    </section>
-  )
-}
+  const pending = applications.filter(item => item.status === 'submitted').length
+  const invited = applications.filter(item => item.status === 'invited').length
 
   return (
-    <section className="max-w-3xl space-y-5">
-      <a className="text-sm font-medium underline" href="/studies/2">Back to the demo trial</a>
-      <h1 className="text-4xl font-semibold tracking-tight">Trial applications</h1>
-      <p className="text-stone-700">
-        Community Treatment Study. Use fictional medical information for this classroom demo.
-      </p>
+    <section className="container page-content dashboard">
+      <header className="page-heading heading-with-action">
+        <div>
+          <p className="eyebrow">{admin ? 'Study team · Demo admin' : `Signed in as ${user.name} · Fictional patient`}</p>
+          <h1>{admin ? 'Admin dashboard' : 'My Applications'}</h1>
+          <p>{admin ? 'Review fictional applications and record screening decisions.' :
+            'Track your screening applications and cancel an active application.'}</p>
+        </div>
+        {admin
+          ? <button className="button button-danger" type="button" disabled={busy || loading || !!loadError || applications.length === 0}
+              onClick={() => { setError(''); setConfirmation({ kind: 'reset' }) }}>Clear all applications</button>
+          : <a className="button button-navy" href="/recruiting">Browse recruiting studies <Icon name="arrow" /></a>}
+      </header>
 
-      <div className="flex flex-wrap items-center gap-3">
-        <p>Viewing as: <strong>{role === 'patient' ? 'Patient' : 'Reviewer'}</strong></p>
-        <button
-          className="ui-button"
-          type="button"
-          onClick={() => {
-            setError('')
-            setRole(null)
-            setShowLogin(true)
-          }}
-        >
-          Log out
+      {feedback && <p className="notice notice-success" role="status"><Icon name="check" /> {feedback}</p>}
+      {error && !confirmation && <p className="notice notice-error" role="alert">{error}</p>}
+      {loadError && !loading && <p className="notice notice-error" role="alert">{loadError}</p>}
+
+      <div className="dashboard-toolbar">
+        {admin && !loadError && !loading
+          ? <div className="tag-row"><span className="tag">Total <strong>{applications.length}</strong></span>
+              <span className="tag tag-amber">Pending <strong>{pending}</strong></span>
+              <span className="tag tag-green">Invited <strong>{invited}</strong></span></div>
+          : <span />}
+        <button className="button button-secondary" type="button" disabled={busy || loading} onClick={refresh}>
+          <Icon name="refresh" /> Refresh {admin ? 'queue' : 'applications'}
         </button>
       </div>
 
-      {error && <p role="alert">{error}</p>}
+      {loading
+        ? <p className="muted" role="status">Loading applications…</p>
+        : !loadError && (applications.length === 0
+          ? <div className="panel empty-state">
+              <h2>No applications yet</h2>
+              <p>{admin ? 'New patient applications will appear here.' : 'Choose a recruiting study to apply for screening.'}</p>
+              {!admin && <a className="text-link" href="/recruiting">Browse recruiting studies</a>}
+            </div>
+          : <div className="content-stack">
+              {applications.map(item => (
+                <article className="panel application-card" key={item.id}>
+                  <header className="application-card-heading">
+                    <div>
+                      <p className="record-meta">Submitted <time dateTime={item.submittedAt}>{dateFormat.format(new Date(item.submittedAt))}</time></p>
+                      <h2>{item.studyTitle}</h2>
+                    </div>
+                    <StatusBadge status={item.status} />
+                  </header>
+                  {admin ? (
+                    <details className="review-details">
+                      <summary>Review application <Icon name="chevron" /></summary>
+                      <ApplicationDetails item={item} />
+                      {item.status === 'submitted' && (
+                        <div className="review-actions">
+                          <a className="text-link" href={`/studies/${item.studyId}`}>Review study criteria</a>
+                          <div className="button-row">
+                            <button type="button" className="button button-primary" disabled={busy}
+                              onClick={() => recordDecision(item.id, 'invited')}>Invite for screening</button>
+                            <button type="button" className="button button-secondary" disabled={busy}
+                              onClick={() => recordDecision(item.id, 'ineligible')}>Mark as ineligible</button>
+                          </div>
+                        </div>
+                      )}
+                      {item.status === 'invited' && (
+                        <button type="button" className="button button-danger" disabled={busy}
+                          onClick={() => recordDecision(item.id, 'invitation_cancelled')}>Withdraw invitation</button>
+                      )}
+                    </details>
+                  ) : (
+                    <>
+                      <p className="notice status-message">{statuses[item.status].message}</p>
+                      <ApplicationDetails item={item} />
+                      <div className="application-card-footer">
+                        <a className="text-link" href={`/studies/${item.studyId}`}>Study details and compensation</a>
+                        {(item.status === 'submitted' || item.status === 'invited') && (
+                          <button className="button button-danger" type="button" disabled={busy}
+                            onClick={() => { setError(''); setConfirmation({ kind: 'withdraw', application: item }) }}>
+                            Cancel application
+                          </button>
+                        )}
+                      </div>
+                    </>
+                  )}
+                </article>
+              ))}
+            </div>)}
 
-      {role === 'patient' ? (
-        <>
-          {!hasActiveApplication && (
-            <form className={card} onSubmit={submit}>
-              <h2 className="text-2xl font-semibold">Apply for screening</h2>
-
-              <div className="grid gap-4 sm:grid-cols-2">
-                <label className="block font-medium">
-                  Age
-                  <input className={field} name="age" type="number" min="1" max="120" required />
-                </label>
-                <label className="block font-medium">
-                  Diagnosis status
-                  <select className={field} name="condition" defaultValue="" required>
-                    <option value="" disabled>Choose a diagnosis status</option>
-                    {conditions.map(condition => <option key={condition}>{condition}</option>)}
-                  </select>
-                </label>
-              </div>
-
-              <label className="block font-medium">
-                Relevant medical history
-                <textarea className={field} name="history" rows={3} maxLength={600} required />
-              </label>
-              <label className="block font-medium">
-                Current medications (optional)
-                <textarea className={field} name="medications" rows={2} maxLength={400} />
-              </label>
-              <button className={primary} type="submit">Submit application</button>
-            </form>
-          )}
-
-          <section aria-labelledby="my-applications" className={card}>
-            <h2 id="my-applications" className="text-2xl font-semibold">My Applications</h2>
-            {applications.length === 0 && <p>No applications yet.</p>}
-
-            {applications.map(item => (
-              <article key={item.id} className="space-y-2 border-t border-stone-300 pt-4">
-                <h3 className="font-semibold">Community Treatment Study</h3>
-                <p role="status">Status: <strong>{item.status}</strong></p>
-                {(item.status === 'Submitted' || item.status === 'Invited for screening') && (
-                  <button
-                    className={secondary}
-                    type="button"
-                    onClick={() => changeStatus(item.id, 'Withdrawn by patient')}
-                  >
-                    Cancel application
-                  </button>
-                )}
-              </article>
-            ))}
-          </section>
-        </>
-      ) : (
-        <section className={card}>
-          <h2 className="text-2xl font-semibold">Reviewer dashboard</h2>
-          <p>Demo criterion: adult with documented type 2 diabetes. Review the application before recording a decision.</p>
-          {applications.length === 0 && <p>No applications yet.</p>}
-
-          {applications.map(item => (
-            <article key={item.id} className="space-y-3 border-t border-stone-300 pt-4">
-              <p role="status">Status: <strong>{item.status}</strong></p>
-              <dl className="space-y-2">
-                <div>
-                  <dt className="font-semibold">Age</dt>
-                  <dd>{item.age ?? 'Unspecified'}</dd>
-                </div>
-                <div>
-                  <dt className="font-semibold">Diagnosis status</dt>
-                  <dd>{item.condition}</dd>
-                </div>
-                <div>
-                  <dt className="font-semibold">Medical history</dt>
-                  <dd className="whitespace-pre-wrap break-words">{item.history}</dd>
-                </div>
-                <div>
-                  <dt className="font-semibold">Current medications</dt>
-                  <dd className="whitespace-pre-wrap break-words">
-                    {item.medications || 'None listed'}
-                  </dd>
-                </div>
-              </dl>
-
-              {item.status === 'Submitted' && (
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    className={primary}
-                    type="button"
-                    onClick={() => changeStatus(item.id, 'Invited for screening')}
-                  >
-                    Invite for screening
-                  </button>
-                  <button
-                    className={secondary}
-                    type="button"
-                    onClick={() => changeStatus(item.id, 'Not eligible')}
-                  >
-                    Mark not eligible
-                  </button>
-                </div>
-              )}
-
-              {item.status === 'Invited for screening' && (
-                <button
-                  className={secondary}
-                  type="button"
-                  onClick={() => changeStatus(item.id, 'Invitation cancelled')}
-                >
-                  Cancel invitation
-                </button>
-              )}
-            </article>
-          ))}
-        </section>
+      {confirmation && (
+        <Dialog title={confirmation.kind === 'reset' ? 'Clear all applications?' : 'Cancel this application?'}
+          onClose={closeConfirmation} busy={busy}>
+          <p className="dialog-description muted">{confirmation.kind === 'reset'
+            ? `This permanently deletes all ${applications.length} fictional applications and their screening decisions from the demo.`
+            : `Your application for ${confirmation.application.studyTitle} will be marked as canceled.`}</p>
+          {error && <p className="notice notice-error" role="alert">{error}</p>}
+          <div className="button-row dialog-actions">
+            <button className="button button-secondary" type="button" onClick={closeConfirmation} disabled={busy}>
+              {confirmation.kind === 'reset' ? 'Keep applications' : 'Keep application'}
+            </button>
+            <button className="button button-danger-solid" type="button" onClick={confirm} disabled={busy}>
+              {busy ? 'Saving…' : confirmation.kind === 'reset' ? 'Clear all applications' : 'Cancel application'}
+            </button>
+          </div>
+        </Dialog>
       )}
     </section>
   )

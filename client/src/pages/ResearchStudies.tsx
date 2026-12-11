@@ -1,128 +1,148 @@
 import { useRef, useState } from 'react'
-import useStudies, { type Study } from '../hooks/useStudies'
+import Icon from '../components/Icon'
+import type { Study, StudyCatalog } from '../hooks/useStudies'
+
+type Props = {
+  catalog: StudyCatalog
+  view: 'recruiting' | 'library' | 'detail'
+  studyId?: string
+  onApply: (id: number) => void
+}
+
+function StudyLabels({ study }: { study: Study }) {
+  return (
+    <div className="tag-row">
+      <span className={`tag ${study.status === 'Recruiting' ? 'tag-green' : ''}`}>{study.status}</span>
+      <span className="tag">{study.demo ? 'Fictional study' : 'Published study'}</span>
+    </div>
+  )
+}
 
 function StudyCard({ study }: { study: Study }) {
   return (
-    <li className="rounded-xl border border-stone-300 bg-white p-5">
-      <p className="text-sm text-stone-700">
-        {study.status} · {study.study_type} · {study.demo ? 'Demo study' : 'Published study'}
-      </p>
-      <h2 className="mt-2 text-xl font-semibold">
-        <a className="underline" href={`/studies/${study.id}`}>{study.title}</a>
-      </h2>
-      <p className="mt-2">{study.summary}</p>
-      <p className="mt-3 text-sm text-stone-700">{study.topics.join(', ')}</p>
+    <li className="panel study-card">
+      <StudyLabels study={study} />
+      <p className="eyebrow">{study.study_type}</p>
+      <h2><a href={`/studies/${study.id}`}>{study.title}</a></h2>
+      <p className="muted">{study.summary}</p>
+      <p className="study-topics">{study.topics.join(' · ')}</p>
+      <a className="text-link inline-link" href={`/studies/${study.id}`}>
+        {study.status === 'Recruiting' ? 'View study details' : 'Read findings'}
+        <span className="sr-only"> for {study.title}</span>
+        <Icon name="arrow" />
+      </a>
     </li>
   )
 }
 
-function StudyDetail({ study }: { study: Study }) {
+function StudyDetail({ study, onApply }: { study: Study; onApply: (id: number) => void }) {
+  const recruiting = study.status === 'Recruiting'
   return (
-    <article className="max-w-3xl space-y-5">
-      <a className="underline" href="/studies">Back to research studies</a>
-      <p className="text-sm text-stone-700">
-        {study.status} · {study.demo ? 'Demo study' : 'Published study'}
-      </p>
-      <h1 className="text-4xl font-semibold">{study.title}</h1>
-      <p>{study.summary}</p>
+    <article className="container page-content">
+      <a className="back-link" href={recruiting ? '/recruiting' : '/studies'}>
+        <Icon name="back" /> {recruiting ? 'Recruiting studies' : 'Study Library'}
+      </a>
+      <header className="page-heading detail-heading">
+        <StudyLabels study={study} />
+        <h1>{study.title}</h1>
+        <p>{study.summary}</p>
+      </header>
 
-      <section>
-        <h2 className="text-2xl font-semibold">Methods</h2>
-        <p className="mt-2">{study.methods}</p>
-      </section>
-
-      {study.findings && (
-        <section>
-          <h2 className="text-2xl font-semibold">Key findings</h2>
-          <p className="mt-2">{study.findings}</p>
-        </section>
-      )}
-
-      {study.paperUrl && (
-        <a className="inline-block underline" href={study.paperUrl}>
-          Read the original paper
-        </a>
-      )}
-
-      {study.status === 'Recruiting' && study.demo && (
-        <section className="rounded-xl border border-stone-300 bg-white p-5">
-          <h2 className="text-2xl font-semibold">Taking part</h2>
-          <p className="mt-2">{study.eligibility}</p>
-          <p className="mt-2">{study.compensation}</p>
-          <a className="mt-4 inline-block underline" href="/applications">
-            Apply to this demo trial
-          </a>
-        </section>
+      {recruiting ? (
+        <div className="detail-grid">
+          <div className="content-stack">
+            <section className="panel">
+              <h2>Who can apply</h2>
+              <p>{study.eligibility}</p>
+            </section>
+            <section className="panel">
+              <h2>What participation involves</h2>
+              <p>{study.visits}</p>
+              <p>{study.methods}</p>
+              <a className="text-link" href="/qa#screening">Read about screening and study visits</a>
+            </section>
+          </div>
+          <aside className="content-stack">
+            <section className="panel">
+              <h2>Compensation</h2>
+              <p>{study.compensation}</p>
+            </section>
+            <section className="panel apply-panel">
+              <h2>Apply for screening</h2>
+              <p>Use fictional information for this classroom application. The study team can then record a screening decision.</p>
+              <button className="button button-primary" type="button" onClick={() => onApply(study.id)}>
+                Apply for screening <Icon name="arrow" />
+              </button>
+            </section>
+          </aside>
+        </div>
+      ) : (
+        <div className="content-stack reading-column">
+          <section className="panel"><h2>Methods</h2><p>{study.methods}</p></section>
+          {study.findings && <section className="panel"><h2>Key findings</h2><p>{study.findings}</p></section>}
+          {study.paperUrl && (
+            <a className="button button-primary fit-width" href={study.paperUrl}>
+              Read the original paper <Icon name="external" />
+            </a>
+          )}
+        </div>
       )}
     </article>
   )
 }
 
-export default function ResearchStudies({ studyId }: { studyId?: string }) {
-  const state = useStudies()
+export default function ResearchStudies({ catalog, view, studyId, onApply }: Props) {
   const [query, setQuery] = useState('')
   const searchInput = useRef<HTMLInputElement>(null)
 
-  if (state.status === 'loading') return <p role="status">Loading studies…</p>
-  if (state.status === 'error') return <p role="alert">{state.message}</p>
-
-  if (studyId) {
-    const study = state.studies.find(item => String(item.id) === studyId)
-
-    return study ? <StudyDetail study={study} /> : (
-      <section>
-        <h1 className="text-3xl font-semibold">Study not found</h1>
-        <a className="mt-3 inline-block underline" href="/studies">Browse studies</a>
-      </section>
-    )
+  if (view === 'detail' && catalog.status === 'ready') {
+    const study = catalog.studies.find(item => String(item.id) === studyId)
+    if (study) return <StudyDetail study={study} onApply={onApply} />
   }
 
+  const recruiting = view === 'recruiting'
   const terms = query.toLowerCase().trim().split(/\s+/).filter(Boolean)
-  const matches = state.studies.filter(study => {
+  const matches = catalog.status === 'ready' ? catalog.studies.filter(study => {
     const searchable = [study.title, study.summary, ...study.topics].join(' ').toLowerCase()
-    return terms.every(term => searchable.includes(term))
-  })
+    return study.status === (recruiting ? 'Recruiting' : 'Completed') &&
+      terms.every(term => searchable.includes(term))
+  }) : []
 
   return (
-    <section>
-      <h1 className="text-4xl font-semibold">Research studies</h1>
-      <p className="mt-3 text-stone-700">
-        Search completed and recruiting studies by title or topic.
-      </p>
-
-      <label htmlFor="study-search" className="mt-6 block font-medium">Search studies</label>
-      <div className="mt-2 flex max-w-xl flex-wrap gap-2">
-        <input
-          ref={searchInput}
-          id="study-search"
-          type="search"
-          value={query}
-          onChange={event => setQuery(event.target.value)}
-          placeholder="Try diabetes"
-          className="min-w-0 flex-1 rounded-md border border-stone-400 bg-white px-3 py-2"
-        />
-        <button
-  className="ui-button"
-  type="button"
-  onClick={() => {
-    setQuery('')
-    searchInput.current?.focus()
-  }}
->
-  Clear search
-</button>
+    <section className="container page-content">
+      <div className="page-heading">
+        <h1>{view === 'detail' ? 'Study details' : recruiting ? 'Recruiting studies' : 'Study Library'}</h1>
+        {view !== 'detail' && <p>{recruiting
+          ? 'Explore studies accepting applications. See who each study is looking for, what visits involve, and what compensation is offered.'
+          : 'Search completed research by title or topic, then read the methods and public findings.'}</p>}
       </div>
 
-      <p role="status" className="mt-4 text-sm text-stone-700">
-        {matches.length} {matches.length === 1 ? 'study' : 'studies'} found
-      </p>
-      {matches.length > 0 ? (
-        <ul className="mt-3 grid gap-4 md:grid-cols-2">
-          {matches.map(study => <StudyCard key={study.id} study={study} />)}
-        </ul>
-      ) : (
-        <p className="mt-3">Try a different title or topic.</p>
+      {!recruiting && view !== 'detail' && (
+        <div className="search-area">
+          <label htmlFor="study-search" className="field-label">Search studies</label>
+          <div className="search-row">
+            <div className="search-field"><Icon name="search" />
+              <input id="study-search" type="search" placeholder="Try diabetes" ref={searchInput}
+                value={query} onChange={event => setQuery(event.target.value)} />
+            </div>
+            <button className="button button-secondary" type="button" onClick={() => {
+              setQuery('')
+              searchInput.current?.focus()
+            }}>Clear search</button>
+          </div>
+        </div>
       )}
+
+      {catalog.status === 'loading' && <p className="muted" role="status">Loading studies…</p>}
+      {catalog.status === 'error' && <p className="notice notice-error" role="alert">{catalog.message}</p>}
+      {catalog.status === 'ready' && (view === 'detail'
+        ? <div className="panel"><h2>Study not found</h2><a className="text-link" href="/studies">Back to the Study Library</a></div>
+        : <>
+          {!recruiting && <p className="results-count" role="status">{matches.length} {matches.length === 1 ? 'study' : 'studies'} found</p>}
+          {matches.length
+            ? <ul className="study-grid">{matches.map(study => <StudyCard key={study.id} study={study} />)}</ul>
+            : <div className="panel"><p>{recruiting ? 'There are no recruiting studies right now.' : 'No matching studies. Try another title or topic.'}</p></div>}
+        </>)}
     </section>
   )
 }
