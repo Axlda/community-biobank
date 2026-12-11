@@ -60,12 +60,9 @@ function readText(value, max, label, required = false) {
 }
 
 function readStudy(body) {
-  const { status, demo, submissionId } = body ?? {}
+  const { status, demo } = body ?? {}
   if (status !== 'Recruiting' && status !== 'Completed') throw new Error('Choose where to publish the study.')
   if (status === 'Completed' && typeof demo !== 'boolean') throw new Error('Choose whether this is a published study or a fictional example.')
-  if (typeof submissionId !== 'string' || !/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(submissionId)) {
-    throw new Error('Reload the study form and try again.')
-  }
 
   const recruiting = status === 'Recruiting'
   const title = readText(body.title, 160, 'a study title', true)
@@ -82,9 +79,9 @@ function readStudy(body) {
   }
 
   return {
-    status, demo: recruiting || demo, submissionId, title, studyType, summary, topics,
+    status, demo: recruiting || demo, title, studyType, summary, topics,
     paperUrl: link?.href ?? null,
-    methods: recruiting ? null : readText(body.methods, 1600, 'the study methods', true),
+    methods: readText(body.methods, 1600, recruiting ? 'the study design' : 'the study methods', !recruiting),
     findings: recruiting ? null : readText(body.findings, 1600, 'the key findings', true),
     eligibility: recruiting ? readText(body.eligibility, 1000, 'the eligibility criteria', true) : null,
     visits: recruiting ? readText(body.visits, 1000, 'what participation involves', true) : null,
@@ -111,7 +108,9 @@ function registerStudies(app, db) {
       eligibility TEXT,
       visits TEXT,
       compensation TEXT,
-      submission_id TEXT UNIQUE
+      submission_id TEXT UNIQUE,
+      version INTEGER NOT NULL DEFAULT 1,
+      deleted_at TEXT
     );
   `)
 
@@ -131,6 +130,9 @@ function registerStudies(app, db) {
   }
 
   inTransaction(db, () => {
+    const columns = new Set(db.prepare('PRAGMA table_info(study_details)').all().map(column => column.name))
+    if (!columns.has('version')) db.exec('ALTER TABLE study_details ADD COLUMN version INTEGER NOT NULL DEFAULT 1')
+    if (!columns.has('deleted_at')) db.exec('ALTER TABLE study_details ADD COLUMN deleted_at TEXT')
     for (const study of initialStudies) {
       seedStudy.run(study.id, study.title, study.studyType, study.summary)
       saveDetails(study.id, study)
@@ -138,14 +140,27 @@ function registerStudies(app, db) {
   })
 
   const select = `
-    SELECT studies.id, title, study_type, summary, status, demo, topics,
+    SELECT studies.id, title, study_type, summary, status, demo, topics, version,
       methods, findings, paper_url AS paperUrl, eligibility, visits, compensation
     FROM studies JOIN study_details ON study_id = studies.id
+    WHERE deleted_at IS NULL
   `
   const list = db.prepare(`${select} ORDER BY studies.id`)
-  const find = db.prepare(`${select} WHERE studies.id = ?`)
+  const find = db.prepare(`${select} AND studies.id = ?`)
   const findSubmission = db.prepare('SELECT study_id FROM study_details WHERE submission_id = ?')
-  const findRecruiting = db.prepare("SELECT 1 FROM study_details WHERE study_id = ? AND status = 'Recruiting' AND demo = 1")
+  const findRecruiting = db.prepare(`
+    SELECT 1 FROM study_details WHERE study_id = ? AND status = 'Recruiting' AND demo = 1 AND deleted_at IS NULL
+  `)
+  const updateStudy = db.prepare('UPDATE studies SET title = ?, study_type = ?, summary = ? WHERE id = ?')
+  const updateDetails = db.prepare(`
+    UPDATE study_details SET status = ?, demo = ?, topics = ?, methods = ?, findings = ?, paper_url = ?,
+      eligibility = ?, visits = ?, compensation = ?, version = version + 1
+    WHERE study_id = ?
+  `)
+  const deleteStudy = db.prepare(`
+    UPDATE study_details SET deleted_at = ?, version = version + 1
+    WHERE study_id = ? AND version = ? AND deleted_at IS NULL
+  `)
 
   function publicStudy(row) {
     return { ...row, demo: Boolean(row.demo), topics: JSON.parse(row.topics) }
@@ -156,6 +171,10 @@ function registerStudies(app, db) {
   })
 
   app.post('/api/admin/studies', requireRole('admin'), (req, res) => {
+    const { submissionId } = req.body ?? {}
+    if (typeof submissionId !== 'string' || !/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(submissionId)) {
+      return res.status(400).json({ message: 'Reload the study form and try again.' })
+    }
     let study
     try {
       study = readStudy(req.body)
@@ -164,15 +183,60 @@ function registerStudies(app, db) {
     }
 
     const result = inTransaction(db, () => {
-      const previous = findSubmission.get(study.submissionId)
+      const previous = findSubmission.get(submissionId)
       if (previous) return { id: previous.study_id, created: false }
 
       const { lastInsertRowid: id } = insertStudy.run(study.title, study.studyType, study.summary)
-      saveDetails(id, study)
+      saveDetails(id, { ...study, submissionId })
       return { id, created: true }
     })
 
-    res.status(result.created ? 201 : 200).json({ study: publicStudy(find.get(result.id)) })
+    const published = find.get(result.id)
+    if (!published) return res.status(410).json({ message: 'This study was already created and then deleted.' })
+    res.status(result.created ? 201 : 200).json({ study: publicStudy(published) })
+  })
+
+  app.patch('/api/admin/studies/:id', requireRole('admin'), (req, res) => {
+    const id = Number(req.params.id)
+    const version = req.body?.version
+    if (!Number.isSafeInteger(id) || id < 1 || !Number.isSafeInteger(version) || version < 1) {
+      return res.status(400).json({ message: 'Choose a study from the catalog and try again.' })
+    }
+
+    let study
+    try {
+      study = readStudy(req.body)
+    } catch (error) {
+      return res.status(400).json({ message: error.message })
+    }
+
+    const result = inTransaction(db, () => {
+      const previous = find.get(id)
+      if (!previous) return { status: 404, message: 'This study is no longer in the catalog.' }
+      if (previous.version !== version) return { status: 409, message: 'This study has changed. Reopen it from Manage studies and try again.' }
+
+      updateStudy.run(study.title, study.studyType, study.summary, id)
+      updateDetails.run(study.status, Number(study.demo), JSON.stringify(study.topics), study.methods, study.findings,
+        study.paperUrl, study.eligibility, study.visits, study.compensation, id)
+      return { status: 200, study: publicStudy(find.get(id)) }
+    })
+
+    const { status, ...body } = result
+    res.status(status).json(body)
+  })
+
+  app.delete('/api/admin/studies/:id', requireRole('admin'), (req, res) => {
+    const id = Number(req.params.id)
+    const version = req.body?.version
+    if (!Number.isSafeInteger(id) || id < 1 || !Number.isSafeInteger(version) || version < 1 || req.body?.confirm !== true) {
+      return res.status(400).json({ message: 'Confirm which study you want to delete.' })
+    }
+
+    const result = deleteStudy.run(new Date().toISOString(), id, version)
+    if (!result.changes && find.get(id)) {
+      return res.status(409).json({ message: 'This study has changed. Review its current details before deleting it.' })
+    }
+    res.status(204).end()
   })
 
   return id => Number.isSafeInteger(id) && Boolean(findRecruiting.get(id))

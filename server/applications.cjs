@@ -52,7 +52,10 @@ function registerApplications(app, db, isRecruitingStudy) {
   const insert = db.prepare(`
     INSERT INTO applications (id, patient_username, study_id, applicant_name, applicant_email,
       age, diagnosis, history, medications, status, submitted_at, updated_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'submitted', ?, ?)
+    SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, 'submitted', ?, ?
+    WHERE EXISTS (
+      SELECT 1 FROM study_details WHERE study_id = ? AND status = 'Recruiting' AND demo = 1 AND deleted_at IS NULL
+    )
     ON CONFLICT (patient_username, study_id) WHERE status IN ('submitted', 'invited') DO NOTHING
   `)
   const withdraw = db.prepare(`
@@ -96,8 +99,9 @@ function registerApplications(app, db, isRecruitingStudy) {
     const id = randomUUID()
     const now = new Date().toISOString()
     const result = insert.run(id, req.user.username, studyId, name, email,
-      age, diagnosis, history.trim(), medications.trim(), now, now)
+      age, diagnosis, history.trim(), medications.trim(), now, now, studyId)
     if (!result.changes) {
+      if (!isRecruitingStudy(studyId)) return res.status(400).json({ message: 'Choose a recruiting study first.' })
       return res.status(409).json({ message: 'You already have an active application for this study. Open My Applications to track it.' })
     }
     res.status(201).json({ application: find.get(id) })

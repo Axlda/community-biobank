@@ -44,9 +44,10 @@ function StudyDetail({ study, onApply }: { study: Study; onApply: (id: number) =
       <Link className="back-link" to={recruiting ? '/recruiting' : '/studies'}>
         <Icon name="back" /> {recruiting ? 'Recruiting studies' : 'Study Library'}
       </Link>
-      {state?.studyAdded && (
+      {(state?.studyAdded || state?.studyUpdated) && (
         <p className="notice notice-success study-notice" role="status">
-          <Icon name="check" /> {recruiting ? 'Study added to Recruiting Studies.' : 'Study added to the Study Library.'}
+          <Icon name="check" /> {state?.studyUpdated ? 'Study changes saved.' :
+            recruiting ? 'Study added to Recruiting Studies.' : 'Study added to the Study Library.'}
         </p>
       )}
       <header className="page-heading detail-heading">

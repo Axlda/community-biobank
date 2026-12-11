@@ -2,8 +2,9 @@ import { Link, useLocation, useNavigate } from 'react-router'
 import type { ReactNode } from 'react'
 import type { Role, User } from '../api'
 import useApplications from '../hooks/useApplications'
-import type { Study, StudyCatalog } from '../hooks/useStudies'
-import AddStudy from '../pages/AddStudy'
+import type { StudyCatalogActions } from '../hooks/useStudies'
+import StudyForm from '../pages/StudyForm'
+import ManageStudies from '../pages/ManageStudies'
 import ApplicationForm from '../pages/ApplicationForm'
 import Home from '../pages/Home'
 import MedicationHelp from '../pages/MedicationHelp'
@@ -13,20 +14,23 @@ import Icon from './Icon'
 
 type Props = {
   path: string
-  catalog: StudyCatalog
+  studies: StudyCatalogActions
   user: User | null
   loadingSession: boolean
   openLogin: (role: Role, next?: string) => void
   onSessionInvalid: (user: User) => void
-  onStudyAdded: (study: Study) => void
 }
 
-export default function AppBody({ path, catalog, user, loadingSession, openLogin, onSessionInvalid, onStudyAdded }: Props) {
+export default function AppBody({ path, studies, user, loadingSession, openLogin, onSessionInvalid }: Props) {
   const { search, key } = useLocation()
   const navigate = useNavigate()
-  const applicationStudyId = path === '/applications' ? new URLSearchParams(search).get('study') : null
+  const { catalog } = studies
+  const params = new URLSearchParams(search)
+  const applicationStudyId = path === '/applications' ? params.get('study') : null
+  const managingStudies = path === '/admin' && params.get('view') === 'studies'
+  const editingStudyId = path === '/admin' ? params.get('edit') : null
   const isDashboard = (path === '/applications' && !applicationStudyId && user?.role === 'patient') ||
-    (path === '/admin' && user?.role === 'admin')
+    (path === '/admin' && !managingStudies && editingStudyId === null && user?.role === 'admin')
   const applicationList = useApplications(user, isDashboard ? key : null, onSessionInvalid)
   const studyId = /^\/studies\/([^/]+)$/.exec(path)?.[1]
   let page: ReactNode
@@ -46,7 +50,8 @@ export default function AppBody({ path, catalog, user, loadingSession, openLogin
     const addingStudy = path === '/admin/studies/new'
     const admin = path === '/admin' || addingStudy
     const expectedRole = admin ? 'admin' : 'patient'
-    const title = addingStudy ? 'Add study' : admin ? 'Admin dashboard' : applicationStudyId ? 'Apply for screening' : 'My Applications'
+    const adminTitle = addingStudy ? 'Add study' : editingStudyId !== null ? 'Edit study' : managingStudies ? 'Manage studies' : 'Admin dashboard'
+    const title = admin ? adminTitle : applicationStudyId ? 'Apply for screening' : 'My Applications'
 
     if (loadingSession || user?.role !== expectedRole) {
       page = (
@@ -65,7 +70,20 @@ export default function AppBody({ path, catalog, user, loadingSession, openLogin
         </section>
       )
     } else if (addingStudy) {
-      page = <AddStudy onAdded={onStudyAdded} />
+      page = <StudyForm onSaved={studies.saveStudy} />
+    } else if (editingStudyId !== null) {
+      const study = catalog.status === 'ready' && catalog.studies.find(item => String(item.id) === editingStudyId)
+      page = study ? <StudyForm key={study.id} study={study} onSaved={studies.saveStudy} /> : (
+        <section className="container page-content narrow">
+          <div className="page-heading"><h1>Edit study</h1></div>
+          {catalog.status === 'loading' && <p role="status">Loading study…</p>}
+          {catalog.status === 'error' && <p className="notice notice-error" role="alert">{catalog.message}</p>}
+          {catalog.status === 'ready' && <p>This study is no longer in the catalog.</p>}
+          <Link className="text-link" to="/admin?view=studies">Back to Manage studies</Link>
+        </section>
+      )
+    } else if (managingStudies) {
+      page = <ManageStudies studies={studies} />
     } else if (applicationStudyId) {
       const study = catalog.status === 'ready' && catalog.studies.find(item =>
         String(item.id) === applicationStudyId && item.status === 'Recruiting' && item.demo)
@@ -81,7 +99,7 @@ export default function AppBody({ path, catalog, user, loadingSession, openLogin
           </div>}
         </section>
       )
-    } else page = <TrialApplications user={user} list={applicationList} />
+    } else page = <TrialApplications user={user} list={applicationList} catalog={catalog} />
   } else page = (
     <section className="container page-content">
       <div className="page-heading"><h1>Page not found</h1></div>

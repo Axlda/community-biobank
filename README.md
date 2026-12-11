@@ -51,9 +51,11 @@ These are classroom credentials. Set `DEMO_PATIENT_PASSWORD` and `DEMO_ADMIN_PAS
 
 To start over, use **Clear all applications** in the admin dashboard and confirm the reset. It deletes the fictional applications and decisions. The study catalog and demo accounts remain available. Applications from the earlier browser-only demo stay local to that browser and are not imported into SQLite.
 
-## Add a study
+## Manage studies
 
 Log in as admin, open **Admin dashboard**, and choose **Add study**. Select **Recruiting Studies** for a fictional volunteer study or **Study Library** for completed research. Enter the study information and, if available, a study website or original-paper link. The new study appears in the selected public section after publishing.
+
+Open **Manage studies** from the admin dashboard to edit a listing or delete it after confirmation. Deleted studies disappear from the public catalog and stop accepting new applications. Existing applications remain available to the patient and admin.
 
 ## Implementation and checks
 

@@ -24,7 +24,8 @@ export default function App() {
   const [sessionError, setSessionError] = useState('')
   const [loggingOut, setLoggingOut] = useState(false)
   const [login, setLogin] = useState<Login | null>(() => params.get('login') === 'reviewer' ? { role: 'admin' } : null)
-  const { catalog, addStudy } = useStudies()
+  const studies = useStudies()
+  const { catalog } = studies
   const currentStudy = catalog.status === 'ready'
     ? catalog.studies.find(study => path === `/studies/${study.id}`)
     : undefined
@@ -32,7 +33,7 @@ export default function App() {
     '/recruiting': 'Recruiting studies',
     '/studies': 'Study Library',
     '/applications': params.has('study') ? 'Apply for screening' : 'My Applications',
-    '/admin': 'Admin dashboard',
+    '/admin': params.has('edit') ? 'Edit study' : params.get('view') === 'studies' ? 'Manage studies' : 'Admin dashboard',
     '/admin/studies/new': 'Add study',
     '/qa': 'Questions & answers',
     '/medication-help': 'Questions & answers',
@@ -122,9 +123,8 @@ export default function App() {
         <a href="#main-content" className="skip-link">Skip to content</a>
         <Header path={path} recruitingDetail={currentStudy?.status === 'Recruiting'} user={user} onLogin={() => openLogin()} onLogout={logout} loggingOut={loggingOut} />
         {sessionError && <p className="container notice notice-error site-notice" role="alert">{sessionError}</p>}
-        <AppBody key={user?.username ?? 'guest'} path={path} catalog={catalog} user={user}
-          loadingSession={loadingSession} openLogin={openLogin} onSessionInvalid={clearExpiredSession}
-          onStudyAdded={addStudy} />
+        <AppBody key={user?.username ?? 'guest'} path={path} studies={studies} user={user}
+          loadingSession={loadingSession} openLogin={openLogin} onSessionInvalid={clearExpiredSession} />
         <Footer />
         {login && <TrialLoginDialog initialRole={login.role} onClose={() => setLogin(null)} onLogin={finishLogin} />}
       </div>

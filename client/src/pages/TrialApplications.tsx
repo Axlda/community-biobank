@@ -4,6 +4,7 @@ import { api, errorMessage, type User } from '../api'
 import Dialog from '../components/Dialog'
 import Icon from '../components/Icon'
 import type { Application, ApplicationList, ApplicationStatus } from '../hooks/useApplications'
+import type { StudyCatalog } from '../hooks/useStudies'
 
 const statuses = {
   submitted: {
@@ -66,7 +67,7 @@ function ApplicationDetails({ item, showName }: { item: Application; showName: b
   )
 }
 
-export default function TrialApplications({ user, list }: { user: User; list: ApplicationList }) {
+export default function TrialApplications({ user, list, catalog }: { user: User; list: ApplicationList; catalog: StudyCatalog }) {
   const [searchParams] = useSearchParams()
   const admin = user.role === 'admin'
   const { endpoint, applications, loading, loadError, refreshing, updateApplications } = list
@@ -139,6 +140,8 @@ export default function TrialApplications({ user, list }: { user: User; list: Ap
 
   const pending = applications.filter(item => item.status === 'submitted').length
   const invited = applications.filter(item => item.status === 'invited').length
+  const listedIds = catalog.status === 'ready' ? new Set(catalog.studies.map(study => study.id)) : null
+  const isListed = (id: number) => listedIds?.has(id) ?? true
 
   return (
     <section className="container page-content dashboard">
@@ -151,7 +154,8 @@ export default function TrialApplications({ user, list }: { user: User; list: Ap
         </div>
         {admin
           ? <div className="button-row">
-              <Link className="button button-primary" to="/admin/studies/new">Add study <Icon name="arrow" /></Link>
+              <Link className="button button-primary" to="/admin?view=studies">Manage studies <Icon name="arrow" /></Link>
+              <Link className="button button-secondary" to="/admin/studies/new">Add study</Link>
               <button className="button button-danger" type="button" disabled={busy || loading || !!loadError || applications.length === 0}
                 onClick={() => { setError(''); setConfirmation({ kind: 'reset' }) }}>Clear all applications</button>
             </div>
@@ -198,7 +202,9 @@ export default function TrialApplications({ user, list }: { user: User; list: Ap
                       <ApplicationDetails item={item} showName={!item.applicantName} />
                       {item.status !== 'withdrawn' && (
                         <div className="review-actions">
-                          <Link className="text-link" to={`/studies/${item.studyId}`}>Review study criteria</Link>
+                          {isListed(item.studyId)
+                            ? <Link className="text-link" to={`/studies/${item.studyId}`}>Review study details</Link>
+                            : <p className="muted">Study removed from the public catalog.</p>}
                           <div className="button-row">
                             <button type="button" className="button button-primary" disabled={busy || item.status === 'invited'}
                               onClick={() => recordDecision(item, 'invited')}>Invite for screening</button>
@@ -215,7 +221,9 @@ export default function TrialApplications({ user, list }: { user: User; list: Ap
                       <p className="notice status-message">{statuses[item.status].message}</p>
                       <ApplicationDetails item={item} showName />
                       <div className="application-card-footer">
-                        <Link className="text-link" to={`/studies/${item.studyId}`}>Study details and compensation</Link>
+                        {isListed(item.studyId)
+                          ? <Link className="text-link" to={`/studies/${item.studyId}`}>Study details and compensation</Link>
+                          : <p className="muted">Study removed from the public catalog.</p>}
                         {(item.status === 'submitted' || item.status === 'invited') && (
                           <button className="button button-danger" type="button" disabled={busy}
                             onClick={() => { setError(''); setConfirmation({ kind: 'withdraw', application: item }) }}>

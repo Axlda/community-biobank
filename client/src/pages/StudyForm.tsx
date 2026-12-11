@@ -4,9 +4,11 @@ import { api, errorMessage } from '../api'
 import Icon from '../components/Icon'
 import type { Study } from '../hooks/useStudies'
 
-export default function AddStudy({ onAdded }: { onAdded: (study: Study) => void }) {
+export default function StudyForm({ study, onSaved }: { study?: Study; onSaved: (study: Study) => void }) {
   const navigate = useNavigate()
-  const [status, setStatus] = useState<Study['status']>('Recruiting')
+  const [original] = useState(study)
+  const [status, setStatus] = useState<Study['status']>(original?.status ?? 'Recruiting')
+  const back = original ? '/admin?view=studies' : '/admin'
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const submission = useRef<{ fields: string; id: string } | null>(null)
@@ -20,23 +22,26 @@ export default function AddStudy({ onAdded }: { onAdded: (study: Study) => void 
     const fields = Object.fromEntries(new FormData(event.currentTarget))
     const details = { ...fields, status, demo: recruiting || fields.source === 'fictional' }
     const serialized = JSON.stringify(details)
-    if (submission.current?.fields !== serialized) {
+    if (!original && submission.current?.fields !== serialized) {
       submission.current = { fields: serialized, id: crypto.randomUUID() }
     }
+
+    const endpoint = original ? `/api/admin/studies/${original.id}` : '/api/admin/studies'
+    const payload = original ? { ...details, version: original.version } : { ...details, submissionId: submission.current?.id }
 
     const controller = new AbortController()
     request.current = controller
     setBusy(true)
     setError('')
     try {
-      const { study } = await api<{ study: Study }>('/api/admin/studies', {
-        method: 'POST',
+      const { study } = await api<{ study: Study }>(endpoint, {
+        method: original ? 'PATCH' : 'POST',
         signal: controller.signal,
-        body: JSON.stringify({ ...details, submissionId: submission.current.id }),
+        body: JSON.stringify(payload),
       })
       if (controller.signal.aborted) return
-      onAdded(study)
-      void navigate(`/studies/${study.id}`, { replace: true, state: { studyAdded: true } })
+      onSaved(study)
+      void navigate(`/studies/${study.id}`, { replace: true, state: original ? { studyUpdated: true } : { studyAdded: true } })
     } catch (error) {
       if (!controller.signal.aborted) setError(errorMessage(error))
     } finally {
@@ -46,10 +51,10 @@ export default function AddStudy({ onAdded }: { onAdded: (study: Study) => void 
 
   return (
     <section className="container page-content narrow">
-      <Link className="back-link" to="/admin"><Icon name="back" /> Admin dashboard</Link>
+      <Link className="back-link" to={back}><Icon name="back" /> {original ? 'Manage studies' : 'Admin dashboard'}</Link>
       <header className="page-heading">
-        <h1>Add study</h1>
-        <p>Publish a fictional recruiting study or add completed research to the public Study Library.</p>
+        <h1>{original ? 'Edit study' : 'Add study'}</h1>
+        <p>{original?.title ?? 'Publish a fictional recruiting study or add completed research to the public Study Library.'}</p>
       </header>
 
       <form className="panel form-stack" onSubmit={submit}>
@@ -66,13 +71,13 @@ export default function AddStudy({ onAdded }: { onAdded: (study: Study) => void 
           </label>
           <label className="field-label">
             Study type (optional)
-            <input name="studyType" maxLength={80} placeholder={recruiting ? 'Clinical trial' : 'Research study'} />
+            <input name="studyType" defaultValue={original?.study_type} maxLength={80} placeholder={recruiting ? 'Clinical trial' : 'Research study'} />
           </label>
         </div>
         {!recruiting && (
           <label className="field-label">
             Study source
-            <select name="source" defaultValue="fictional">
+            <select name="source" defaultValue={original?.demo === false ? 'published' : 'fictional'}>
               <option value="fictional">Fictional example</option>
               <option value="published">Published study</option>
             </select>
@@ -80,58 +85,65 @@ export default function AddStudy({ onAdded }: { onAdded: (study: Study) => void 
         )}
         <label className="field-label">
           Study title
-          <input name="title" maxLength={160} required />
+          <input name="title" defaultValue={original?.title} maxLength={160} required />
         </label>
         <div>
           <label className="field-label">
             Topics
-            <input name="topics" maxLength={300} placeholder="Diabetes, prevention" aria-describedby="study-topics-hint" required />
+            <input name="topics" defaultValue={original?.topics.join(',')} maxLength={300} placeholder="Diabetes, prevention" aria-describedby="study-topics-hint" required />
           </label>
           <p id="study-topics-hint" className="field-hint">Separate topics with commas to make the study easier to find.</p>
         </div>
         <label className="field-label">
           Short summary
-          <textarea name="summary" rows={3} maxLength={800} required />
+          <textarea name="summary" defaultValue={original?.summary ?? undefined} rows={3} maxLength={800} required />
         </label>
 
         {recruiting ? (
           <>
             <label className="field-label">
               Who can apply
-              <textarea name="eligibility" rows={3} maxLength={1000} required />
+              <textarea name="eligibility" defaultValue={original?.eligibility ?? undefined} rows={3} maxLength={1000} required />
             </label>
             <label className="field-label">
               What participation involves
-              <textarea name="visits" rows={3} maxLength={1000} required />
+              <textarea name="visits" defaultValue={original?.visits ?? undefined} rows={3} maxLength={1000} required />
             </label>
+            {original && (
+              <label className="field-label">
+                Study design (optional)
+                <textarea name="methods" defaultValue={original.status === 'Recruiting' ? original.methods ?? undefined : undefined}
+                  rows={3} maxLength={1600} />
+              </label>
+            )}
             <label className="field-label">
               Compensation (optional)
-              <textarea name="compensation" rows={2} maxLength={500} />
+              <textarea name="compensation" defaultValue={original?.compensation ?? undefined} rows={2} maxLength={500} />
             </label>
           </>
         ) : (
           <>
             <label className="field-label">
               Methods
-              <textarea name="methods" rows={3} maxLength={1600} required />
+              <textarea name="methods" defaultValue={original?.methods ?? undefined} rows={3} maxLength={1600} required />
             </label>
             <label className="field-label">
               Key findings
-              <textarea name="findings" rows={3} maxLength={1600} required />
+              <textarea name="findings" defaultValue={original?.findings ?? undefined} rows={3} maxLength={1600} required />
             </label>
           </>
         )}
 
         <label className="field-label">
           {recruiting ? 'Study link (optional)' : 'Original paper link (optional)'}
-          <input name="paperUrl" type="url" placeholder="https://example.com" maxLength={1600} />
+          <input name="paperUrl" defaultValue={original?.paperUrl ?? undefined} type="url" placeholder="https://example.com" maxLength={1600} />
         </label>
         {error && <p className="notice notice-error" role="alert">{error}</p>}
         <div className="button-row">
           <button className="button button-primary" type="submit" disabled={busy}>
-            {busy ? 'Publishing…' : 'Publish study'} <Icon name="arrow" />
+            {busy ? 'Saving…' : original ? 'Save changes' : 'Publish study'} <Icon name="arrow" />
           </button>
-          <Link className="text-link" to="/admin">Cancel</Link>
+          <Link className="text-link" to={back}>Cancel</Link>
         </div>
       </form>
     </section>

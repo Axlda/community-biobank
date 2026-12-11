@@ -232,3 +232,67 @@ test('admins can publish recruiting and completed studies to the public catalog'
   assert.equal(publicCatalog[3].title, recruiting.title)
   assert.equal(publicCatalog[4].paperUrl, paper.paperUrl)
 })
+
+test('admins can edit and delete studies while preserving past applications', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'biobank-study-management-test-'))
+  const file = join(dir, 'catalog.sqlite')
+  const legacy = createApp(file).db
+  legacy.exec('ALTER TABLE study_details DROP COLUMN deleted_at; ALTER TABLE study_details DROP COLUMN version;')
+  legacy.close()
+  let server = await runServer(file)
+  t.after(async () => {
+    await server.close()
+    await rm(dir, { recursive: true, force: true })
+  })
+
+  const login = body => server.request('/session', { method: 'POST', body })
+  const { cookie: patientCookie } = await login(patient)
+  const { cookie: adminCookie } = await login(admin)
+  const publicCatalog = async () => (await server.request('/studies')).data
+  const apply = () => server.request('/applications', { method: 'POST', body: application, cookie: patientCookie })
+  const edit = (body, cookie = adminCookie) => server.request('/admin/studies/2', { method: 'PATCH', body, cookie })
+  const remove = (body, cookie = adminCookie) => server.request('/admin/studies/2', { method: 'DELETE', body, cookie })
+
+  const submitted = await apply()
+  assert.equal(submitted.status, 201)
+  const applicationId = submitted.data.application.id
+
+  const study = (await publicCatalog()).find(item => item.id === 2)
+  assert.equal(study.version, 1)
+  const updatedStudy = {
+    ...study, version: study.version, title: 'Community Treatment Results', studyType: study.study_type,
+    status: 'Completed', topics: 'diabetes, access', methods: 'Compared two fictional visit schedules.',
+    findings: 'The fictional participants had similar attendance.', paperUrl: 'https://example.com/report',
+  }
+  assert.equal((await edit(updatedStudy, patientCookie)).status, 403)
+  assert.equal((await remove({ version: study.version, confirm: true }, patientCookie)).status, 403)
+  const edited = await edit(updatedStudy)
+  assert.equal(edited.status, 200)
+  assert.equal(edited.data.study.version, 2)
+  assert.equal(edited.data.study.status, 'Completed')
+  assert.equal(edited.data.study.paperUrl, updatedStudy.paperUrl)
+  assert.equal((await apply()).status, 400)
+  assert.equal((await edit(updatedStudy)).status, 409)
+
+  const restored = await edit({
+    ...updatedStudy, version: 2, status: 'Recruiting', eligibility: study.eligibility,
+    visits: study.visits, paperUrl: '',
+  })
+  assert.equal(restored.data.study.paperUrl, null)
+  assert.equal((await remove({ version: 2, confirm: true })).status, 409)
+  assert.equal((await remove({ version: 3 })).status, 400)
+  assert.equal((await remove({ version: 3, confirm: true })).status, 204)
+  assert.equal((await remove({ version: 3, confirm: true })).status, 204)
+  assert.equal((await edit({ ...updatedStudy, version: 3 })).status, 404)
+  assert.equal((await apply()).status, 400)
+
+  await server.close()
+  server = await runServer(file)
+  assert.deepEqual((await publicCatalog()).map(item => item.id), [1, 3])
+  const patientList = await server.request('/applications', { cookie: patientCookie })
+  assert.equal(patientList.data.applications[0].id, applicationId)
+  const decision = await server.request('/admin/applications/' + applicationId, {
+    method: 'PATCH', cookie: adminCookie, body: { status: 'ineligible', expectedStatus: 'submitted' },
+  })
+  assert.equal(decision.status, 200)
+})
