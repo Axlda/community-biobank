@@ -1,1 +1,176 @@
 @import "tailwindcss";
+
+@theme {
+  --color-stone-950: #182638;
+  --color-stone-700: #465469;
+  --color-stone-400: #8797aa;
+  --color-stone-300: #cbd5e1;
+  --color-emerald-950: #113f49;
+  --color-emerald-900: #134e5e;
+  --color-emerald-800: #176476;
+  --color-emerald-700: #1d6f80;
+  --color-emerald-50: #edf7f8;
+}
+
+.app-shell {
+  background: #f2f5f9;
+}
+
+.app-shell[data-theme='dark'] {
+  color-scheme: dark;
+  background: #101b2a;
+  --color-stone-950: #f1f5f9;
+  --color-stone-700: #c5d0dd;
+  --color-stone-400: #8092a8;
+  --color-stone-300: #4b5f76;
+  --color-emerald-50: #193746;
+  --color-emerald-950: #c4eef3;
+}
+
+[data-theme='dark'] .bg-white {
+  background-color: #1b293b;
+}
+
+[data-theme='dark'] :is(.text-emerald-800, .text-emerald-900) {
+  color: #a5e0e9;
+}
+
+.ui-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.5rem 0.875rem;
+  border: 1px solid #8797aa;
+  border-radius: 0.5rem;
+  color: #134e5e;
+  background: #fff;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+
+.ui-button:hover {
+  border-color: #176476;
+  background: #edf7f8;
+}
+
+.ui-button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+
+.ui-button[aria-current='page'],
+.ui-button[aria-pressed='true'] {
+  border-color: #134e5e;
+  color: #fff;
+  background: #134e5e;
+}
+
+.ui-button[aria-current='page']:hover,
+.ui-button[aria-pressed='true']:hover {
+  background: #176476;
+}
+
+[data-theme='dark'] .ui-button {
+  border-color: #8092a8;
+  color: #e4edf5;
+  background: #1b293b;
+}
+
+[data-theme='dark'] .ui-button:hover {
+  border-color: #a5e0e9;
+  background: #30455c;
+}
+
+[data-theme='dark'] .ui-button[aria-current='page'],
+[data-theme='dark'] .ui-button[aria-pressed='true'] {
+  border-color: #a5e0e9;
+  color: #101b2a;
+  background: #a5e0e9;
+}
+
+[data-theme='dark'] .ui-button[aria-current='page']:hover,
+[data-theme='dark'] .ui-button[aria-pressed='true']:hover {
+  background: #c4eef3;
+}
+
+.faq-question {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 1.25rem;
+  cursor: pointer;
+  list-style: none;
+  font-weight: 600;
+  transition: background-color 150ms ease;
+}
+
+.faq-question::-webkit-details-marker {
+  display: none;
+}
+
+.faq-question:hover {
+  background-color: var(--color-emerald-50);
+}
+
+.faq-question:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
+}
+
+.faq-question::after {
+  content: "";
+  flex: 0 0 0.55rem;
+  height: 0.55rem;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: translateY(-2px) rotate(45deg);
+  transition: transform 180ms ease;
+}
+
+.faq-item[open] > .faq-question::after {
+  transform: translateY(2px) rotate(225deg);
+}
+
+.faq-item[open] > .faq-answer {
+  animation: faq-reveal 200ms ease-out;
+}
+
+@keyframes faq-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .faq-question,
+  .faq-question::after {
+    transition: none;
+  }
+
+  .faq-item[open] > .faq-answer {
+    animation: none;
+  }
+}
+
+/* Use the app's persistent Show / Hide button in Edge. */
+.trial-password-input::-ms-reveal {
+  display: none;
+}
+
+.trial-login-error {
+  color: #b91c1c;
+}
+
+[data-theme='dark'] .trial-login-error {
+  color: #fca5a5;
+}
