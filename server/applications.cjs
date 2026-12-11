@@ -18,7 +18,7 @@ function ensureContactColumns(db) {
   }
 }
 
-function registerApplications(app, db, recruitingStudyIds) {
+function registerApplications(app, db, isRecruitingStudy) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS applications (
       id TEXT PRIMARY KEY,
@@ -76,7 +76,7 @@ function registerApplications(app, db, recruitingStudyIds) {
 
   app.post('/api/applications', requireRole('patient'), (req, res) => {
     const { studyId, applicantName, applicantEmail, age, diagnosis, history, medications = '' } = req.body ?? {}
-    if (!recruitingStudyIds.has(studyId)) {
+    if (!isRecruitingStudy(studyId)) {
       return res.status(400).json({ message: 'Choose a recruiting study first.' })
     }
     const name = typeof applicantName === 'string' ? applicantName.trim() : ''

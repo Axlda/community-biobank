@@ -24,7 +24,7 @@ export default function App() {
   const [sessionError, setSessionError] = useState('')
   const [loggingOut, setLoggingOut] = useState(false)
   const [login, setLogin] = useState<Login | null>(() => params.get('login') === 'reviewer' ? { role: 'admin' } : null)
-  const catalog = useStudies()
+  const { catalog, addStudy } = useStudies()
   const currentStudy = catalog.status === 'ready'
     ? catalog.studies.find(study => path === `/studies/${study.id}`)
     : undefined
@@ -33,6 +33,7 @@ export default function App() {
     '/studies': 'Study Library',
     '/applications': params.has('study') ? 'Apply for screening' : 'My Applications',
     '/admin': 'Admin dashboard',
+    '/admin/studies/new': 'Add study',
     '/qa': 'Questions & answers',
     '/medication-help': 'Questions & answers',
   } as Record<string, string>)[path]
@@ -42,8 +43,9 @@ export default function App() {
   }, [pageTitle])
 
   useEffect(() => {
-    if (previousLocation.current === location) return
-    const isInitialPage = previousLocation.current === null
+    const previous = previousLocation.current
+    if (previous === location) return
+    const isInitialPage = previous === null
     previousLocation.current = location
 
     const main = document.getElementById('main-content')
@@ -53,6 +55,15 @@ export default function App() {
       document.getElementById(location.hash.slice(1))?.scrollIntoView()
     } else if (!isInitialPage && navigationType !== 'POP') {
       window.scrollTo(0, 0)
+    }
+
+    const changedPage = previous && (previous.pathname !== location.pathname || previous.search !== location.search)
+    if (changedPage && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const animation = main?.animate(
+        [{ opacity: .62, transform: 'translateY(5px)' }, { opacity: 1, transform: 'translateY(0)' }],
+        { duration: 190, easing: 'ease-out' },
+      )
+      return () => animation?.cancel()
     }
   }, [location, navigationType])
 
@@ -84,7 +95,10 @@ export default function App() {
     setUser(account)
     setSessionError('')
     setLogin(null)
-    const next = account.role === 'admin' ? '/admin' : login?.next ?? (path === '/admin' ? '/applications' : undefined)
+    const onAdminPage = path === '/admin' || path === '/admin/studies/new'
+    const next = account.role === 'admin'
+      ? onAdminPage ? location.pathname + location.search : '/admin'
+      : onAdminPage ? '/applications' : login?.next
     if (next && next !== location.pathname + location.search) void navigate(next)
   }
 
@@ -109,7 +123,8 @@ export default function App() {
         <Header path={path} recruitingDetail={currentStudy?.status === 'Recruiting'} user={user} onLogin={() => openLogin()} onLogout={logout} loggingOut={loggingOut} />
         {sessionError && <p className="container notice notice-error site-notice" role="alert">{sessionError}</p>}
         <AppBody key={user?.username ?? 'guest'} path={path} catalog={catalog} user={user}
-          loadingSession={loadingSession} openLogin={openLogin} onSessionInvalid={clearExpiredSession} />
+          loadingSession={loadingSession} openLogin={openLogin} onSessionInvalid={clearExpiredSession}
+          onStudyAdded={addStudy} />
         <Footer />
         {login && <TrialLoginDialog initialRole={login.role} onClose={() => setLogin(null)} onLogin={finishLogin} />}
       </div>

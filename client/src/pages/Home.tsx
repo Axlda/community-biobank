@@ -38,7 +38,7 @@ export default function Home({ catalog }: { catalog: StudyCatalog }) {
             <div><dt>Study site</dt><dd>Sarajevo, BiH</dd><dd>In-person screening and study visits</dd></div>
             <div><dt>Volunteer opportunities</dt>
               <dd>{catalog.status === 'ready' ? `${recruiting.length} recruiting ${recruiting.length === 1 ? 'study' : 'studies'}` : 'Recruiting studies'}</dd>
-              <dd>Fictional classroom trial</dd>
+              <dd>Fictional classroom studies</dd>
             </div>
             <div><dt>Public archive</dt>
               <dd>{catalog.status === 'ready' ? `${completed.length} completed ${completed.length === 1 ? 'study' : 'studies'}` : 'Completed studies'}</dd>

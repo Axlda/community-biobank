@@ -8,12 +8,12 @@ export type Study = {
   status: 'Completed' | 'Recruiting'
   demo: boolean
   topics: string[]
-  methods: string
-  findings?: string
-  paperUrl?: string
-  visits?: string
-  eligibility?: string
-  compensation?: string
+  methods?: string | null
+  findings?: string | null
+  paperUrl?: string | null
+  visits?: string | null
+  eligibility?: string | null
+  compensation?: string | null
 }
 
 export type StudyCatalog =
@@ -25,12 +25,15 @@ type Action =
   | { type: 'loaded'; studies: Study[] }
   | { type: 'failed'; message: string }
 
-function reducer(_state: StudyCatalog, action: Action): StudyCatalog {
+function reducer(state: StudyCatalog, action: Action): StudyCatalog {
   switch (action.type) {
-    case 'loaded':
-      return { status: 'ready', studies: action.studies }
+    case 'loaded': {
+      const known = state.status === 'ready' ? state.studies : []
+      const byId = new Map([...known, ...action.studies].map(study => [study.id, study]))
+      return { status: 'ready', studies: [...byId.values()].sort((a, b) => a.id - b.id) }
+    }
     case 'failed':
-      return { status: 'error', message: action.message }
+      return state.status === 'ready' ? state : { status: 'error', message: action.message }
   }
 }
 
@@ -38,9 +41,12 @@ export default function useStudies() {
   const [state, dispatch] = useReducer(reducer, { status: 'loading' })
 
   useEffect(() => {
-    const controller = new AbortController()
+    let request: AbortController | undefined
 
     async function loadStudies() {
+      request?.abort()
+      const controller = new AbortController()
+      request = controller
       try {
         const response = await fetch('/api/studies', { signal: controller.signal })
         if (!response.ok) throw new Error('Request failed')
@@ -60,8 +66,15 @@ export default function useStudies() {
     }
 
     void loadStudies()
-    return () => controller.abort()
+    window.addEventListener('focus', loadStudies)
+    return () => {
+      request?.abort()
+      window.removeEventListener('focus', loadStudies)
+    }
   }, [])
 
-  return state
+  return {
+    catalog: state,
+    addStudy: (study: Study) => dispatch({ type: 'loaded', studies: [study] }),
+  }
 }

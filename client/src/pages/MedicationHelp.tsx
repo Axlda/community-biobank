@@ -51,7 +51,7 @@ export default function MedicationHelp() {
 
       <div className="faq-list">
         {questions.map(({ id, question, answer, href, linkText }) => (
-          <details key={id} id={id} open={topic === id || undefined}>
+          <details className="animated-disclosure" key={id} id={id} open={topic === id || undefined}>
             <summary>{question}<Icon name="chevron" /></summary>
             <div className="faq-answer">
               <p>{answer}</p>

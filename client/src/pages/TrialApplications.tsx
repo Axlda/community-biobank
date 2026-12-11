@@ -150,8 +150,11 @@ export default function TrialApplications({ user, list }: { user: User; list: Ap
             'Track your screening applications and cancel an active application.'}</p>
         </div>
         {admin
-          ? <button className="button button-danger" type="button" disabled={busy || loading || !!loadError || applications.length === 0}
-              onClick={() => { setError(''); setConfirmation({ kind: 'reset' }) }}>Clear all applications</button>
+          ? <div className="button-row">
+              <Link className="button button-primary" to="/admin/studies/new">Add study <Icon name="arrow" /></Link>
+              <button className="button button-danger" type="button" disabled={busy || loading || !!loadError || applications.length === 0}
+                onClick={() => { setError(''); setConfirmation({ kind: 'reset' }) }}>Clear all applications</button>
+            </div>
           : <Link className="button button-navy" to="/recruiting">Browse recruiting studies <Icon name="arrow" /></Link>}
       </header>
 
@@ -190,7 +193,7 @@ export default function TrialApplications({ user, list }: { user: User; list: Ap
                     <StatusBadge status={item.status} />
                   </header>
                   {admin ? (
-                    <details className="review-details">
+                    <details className="review-details animated-disclosure">
                       <summary>Review application <Icon name="chevron" /></summary>
                       <ApplicationDetails item={item} showName={!item.applicantName} />
                       {item.status !== 'withdrawn' && (

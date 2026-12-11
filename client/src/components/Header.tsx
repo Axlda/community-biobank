@@ -20,7 +20,7 @@ export default function Header({ path, recruitingDetail, onLogin, onLogout, user
     { href: '/recruiting', title: 'Be a volunteer', active: path === '/recruiting' || recruitingDetail },
     { href: '/studies', title: 'Study Library', active: path.startsWith('/studies') && !recruitingDetail },
     user?.role === 'admin'
-      ? { href: '/admin', title: 'Admin dashboard', active: path === '/admin' }
+      ? { href: '/admin', title: 'Admin dashboard', active: path === '/admin' || path === '/admin/studies/new' }
       : { href: '/applications', title: 'My Applications', active: path === '/applications' },
     { href: '/qa', title: 'Q&A', active: path === '/qa' || path === '/medication-help' },
   ]

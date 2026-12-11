@@ -1,4 +1,5 @@
 const assert = require('node:assert/strict')
+const { randomUUID } = require('node:crypto')
 const { once } = require('node:events')
 const { mkdtemp, rm } = require('node:fs/promises')
 const { tmpdir } = require('node:os')
@@ -166,4 +167,68 @@ test('adding contact fields preserves older applications and their decisions', a
   assert.equal((await server.request('/admin/applications/legacy', {
     method: 'PATCH', body: { status: 'invited', expectedStatus: 'ineligible' }, cookie,
   })).status, 200)
+})
+
+test('admins can publish recruiting and completed studies to the public catalog', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'biobank-studies-test-'))
+  const file = join(dir, 'catalog.sqlite')
+  const legacy = createApp(file).db
+  legacy.exec('DROP TABLE study_details')
+  legacy.close()
+  let server = await runServer(file)
+  t.after(async () => {
+    await server.close()
+    await rm(dir, { recursive: true, force: true })
+  })
+
+  const login = body => server.request('/session', { method: 'POST', body })
+  const { cookie: patientCookie } = await login(patient)
+  const { cookie: adminCookie } = await login(admin)
+  const publish = (body, cookie) => server.request('/admin/studies', { method: 'POST', body, cookie })
+  const recruiting = {
+    submissionId: randomUUID(),
+    status: 'Recruiting',
+    title: 'Community Visit Study',
+    summary: 'A fictional classroom study.',
+    topics: 'Visits, Accessibility, visits',
+    eligibility: 'Adults in Sarajevo.',
+    visits: 'One study visit at the biobank.',
+  }
+
+  assert.equal((await publish(recruiting)).status, 401)
+  assert.equal((await publish(recruiting, patientCookie)).status, 403)
+  assert.equal((await publish({ ...recruiting, paperUrl: 'ftp://example.com' }, adminCookie)).status, 400)
+  const submissions = await Promise.all([publish(recruiting, adminCookie), publish(recruiting, adminCookie)])
+  assert.deepEqual(submissions.map(response => response.status).sort(), [200, 201])
+  const [first, second] = submissions.map(response => response.data.study)
+  assert.equal(first.id, second.id)
+  assert.equal(first.status, 'Recruiting')
+  assert.equal(first.demo, true)
+  assert.deepEqual(first.topics, ['visits', 'accessibility'])
+  assert.equal(first.paperUrl, null)
+
+  const completed = await publish({
+    submissionId: randomUUID(), status: 'Completed', demo: false, title: 'Community Health Results',
+    summary: 'A published study overview for the classroom.', topics: 'Diabetes, prevention',
+    methods: 'Researchers compared two follow-up schedules.', findings: 'More participants completed the shorter schedule.',
+    paperUrl: 'https://example.com/paper',
+  }, adminCookie)
+  assert.equal(completed.status, 201)
+  const paper = completed.data.study
+  assert.equal(paper.status, 'Completed')
+  assert.equal(paper.demo, false)
+  assert.equal(paper.paperUrl, 'https://example.com/paper')
+
+  const apply = studyId => server.request('/applications', {
+    method: 'POST', body: { ...application, studyId }, cookie: patientCookie,
+  })
+  assert.equal((await apply(first.id)).status, 201)
+  assert.equal((await apply(paper.id)).status, 400)
+
+  await server.close()
+  server = await runServer(file)
+  const { data: publicCatalog } = await server.request('/studies')
+  assert.deepEqual(publicCatalog.map(study => study.id), [1, 2, 3, first.id, paper.id])
+  assert.equal(publicCatalog[3].title, recruiting.title)
+  assert.equal(publicCatalog[4].paperUrl, paper.paperUrl)
 })

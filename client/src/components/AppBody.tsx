@@ -2,7 +2,8 @@ import { Link, useLocation, useNavigate } from 'react-router'
 import type { ReactNode } from 'react'
 import type { Role, User } from '../api'
 import useApplications from '../hooks/useApplications'
-import type { StudyCatalog } from '../hooks/useStudies'
+import type { Study, StudyCatalog } from '../hooks/useStudies'
+import AddStudy from '../pages/AddStudy'
 import ApplicationForm from '../pages/ApplicationForm'
 import Home from '../pages/Home'
 import MedicationHelp from '../pages/MedicationHelp'
@@ -17,9 +18,10 @@ type Props = {
   loadingSession: boolean
   openLogin: (role: Role, next?: string) => void
   onSessionInvalid: (user: User) => void
+  onStudyAdded: (study: Study) => void
 }
 
-export default function AppBody({ path, catalog, user, loadingSession, openLogin, onSessionInvalid }: Props) {
+export default function AppBody({ path, catalog, user, loadingSession, openLogin, onSessionInvalid, onStudyAdded }: Props) {
   const { search, key } = useLocation()
   const navigate = useNavigate()
   const applicationStudyId = path === '/applications' ? new URLSearchParams(search).get('study') : null
@@ -40,10 +42,11 @@ export default function AppBody({ path, catalog, user, loadingSession, openLogin
   else if (path === '/recruiting' || path === '/studies' || studyId) {
     page = <ResearchStudies catalog={catalog} studyId={studyId} onApply={apply}
       view={studyId ? 'detail' : path === '/recruiting' ? 'recruiting' : 'library'} />
-  } else if (path === '/applications' || path === '/admin') {
-    const admin = path === '/admin'
+  } else if (path === '/applications' || path === '/admin' || path === '/admin/studies/new') {
+    const addingStudy = path === '/admin/studies/new'
+    const admin = path === '/admin' || addingStudy
     const expectedRole = admin ? 'admin' : 'patient'
-    const title = admin ? 'Admin dashboard' : applicationStudyId ? 'Apply for screening' : 'My Applications'
+    const title = addingStudy ? 'Add study' : admin ? 'Admin dashboard' : applicationStudyId ? 'Apply for screening' : 'My Applications'
 
     if (loadingSession || user?.role !== expectedRole) {
       page = (
@@ -52,7 +55,7 @@ export default function AppBody({ path, catalog, user, loadingSession, openLogin
           {loadingSession
             ? <p role="status" className="muted">Checking your session…</p>
             : <div className="panel empty-state">
-              <p>{admin ? 'Log in with the classroom admin account to review applications.' :
+              <p>{admin ? 'Log in with the classroom admin account to manage studies and review applications.' :
                 'Log in with the classroom patient account to apply for screening or track an application.'}</p>
               <button className="button button-primary" type="button"
                 onClick={() => openLogin(expectedRole, path + search)}>
@@ -61,6 +64,8 @@ export default function AppBody({ path, catalog, user, loadingSession, openLogin
             </div>}
         </section>
       )
+    } else if (addingStudy) {
+      page = <AddStudy onAdded={onStudyAdded} />
     } else if (applicationStudyId) {
       const study = catalog.status === 'ready' && catalog.studies.find(item =>
         String(item.id) === applicationStudyId && item.status === 'Recruiting' && item.demo)
