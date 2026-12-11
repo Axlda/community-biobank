@@ -54,6 +54,7 @@ To start over, use **Clear all applications** in the admin dashboard and confirm
 ## Implementation and checks
 
 - React and TypeScript render the public pages, role-specific application views, and login dialog.
+- React Router switches pages without reloading the app. The public catalog and current session are shared across pages, and dashboards show the latest loaded records while checking for updates.
 - Vite and Tailwind CSS provide the client build and base styles. Theme Context shares the light or dark theme across pages.
 - The study catalog hook uses a reducer for loading, success, and error states. The library matches terms across study titles, summaries, and topics.
 - Express verifies demo credentials and role permissions on the server. An HTTP-only session cookie identifies each login. SQLite persists sessions, applications, and status changes.

@@ -1,3 +1,4 @@
+import { Link } from 'react-router'
 import { useRef, useState } from 'react'
 import Icon from '../components/Icon'
 import type { Study, StudyCatalog } from '../hooks/useStudies'
@@ -23,14 +24,14 @@ function StudyCard({ study }: { study: Study }) {
     <li className="panel study-card">
       <StudyLabels study={study} />
       <p className="eyebrow">{study.study_type}</p>
-      <h2><a href={`/studies/${study.id}`}>{study.title}</a></h2>
+      <h2><Link to={`/studies/${study.id}`}>{study.title}</Link></h2>
       <p className="muted">{study.summary}</p>
       <p className="study-topics">{study.topics.join(' · ')}</p>
-      <a className="text-link inline-link" href={`/studies/${study.id}`}>
+      <Link className="text-link inline-link" to={`/studies/${study.id}`}>
         {study.status === 'Recruiting' ? 'View study details' : 'Read findings'}
         <span className="sr-only"> for {study.title}</span>
         <Icon name="arrow" />
-      </a>
+      </Link>
     </li>
   )
 }
@@ -39,9 +40,9 @@ function StudyDetail({ study, onApply }: { study: Study; onApply: (id: number) =
   const recruiting = study.status === 'Recruiting'
   return (
     <article className="container page-content">
-      <a className="back-link" href={recruiting ? '/recruiting' : '/studies'}>
+      <Link className="back-link" to={recruiting ? '/recruiting' : '/studies'}>
         <Icon name="back" /> {recruiting ? 'Recruiting studies' : 'Study Library'}
-      </a>
+      </Link>
       <header className="page-heading detail-heading">
         <StudyLabels study={study} />
         <h1>{study.title}</h1>
@@ -59,7 +60,7 @@ function StudyDetail({ study, onApply }: { study: Study; onApply: (id: number) =
               <h2>What participation involves</h2>
               <p>{study.visits}</p>
               <p>{study.methods}</p>
-              <a className="text-link" href="/qa#screening">Read about screening and study visits</a>
+              <Link className="text-link" to="/qa#screening">Read about screening and study visits</Link>
             </section>
           </div>
           <aside className="content-stack">
@@ -101,7 +102,7 @@ export default function ResearchStudies({ catalog, view, studyId, onApply }: Pro
   }
 
   const recruiting = view === 'recruiting'
-  const terms = query.toLowerCase().trim().split(/\s+/).filter(Boolean)
+  const terms = (recruiting ? '' : query).toLowerCase().trim().split(/\s+/).filter(Boolean)
   const matches = catalog.status === 'ready' ? catalog.studies.filter(study => {
     const searchable = [study.title, study.summary, ...study.topics].join(' ').toLowerCase()
     return study.status === (recruiting ? 'Recruiting' : 'Completed') &&
@@ -136,7 +137,7 @@ export default function ResearchStudies({ catalog, view, studyId, onApply }: Pro
       {catalog.status === 'loading' && <p className="muted" role="status">Loading studies…</p>}
       {catalog.status === 'error' && <p className="notice notice-error" role="alert">{catalog.message}</p>}
       {catalog.status === 'ready' && (view === 'detail'
-        ? <div className="panel"><h2>Study not found</h2><a className="text-link" href="/studies">Back to the Study Library</a></div>
+        ? <div className="panel"><h2>Study not found</h2><Link className="text-link" to="/studies">Back to the Study Library</Link></div>
         : <>
           {!recruiting && <p className="results-count" role="status">{matches.length} {matches.length === 1 ? 'study' : 'studies'} found</p>}
           {matches.length

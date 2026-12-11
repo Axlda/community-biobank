@@ -1,3 +1,4 @@
+import { Link, useLocation } from 'react-router'
 import Icon from '../components/Icon'
 
 const questions = [
@@ -39,7 +40,7 @@ const questions = [
 ]
 
 export default function MedicationHelp() {
-  const topic = window.location.hash.slice(1)
+  const topic = useLocation().hash.slice(1)
 
   return (
     <section className="container page-content narrow">
@@ -54,7 +55,7 @@ export default function MedicationHelp() {
             <summary>{question}<Icon name="chevron" /></summary>
             <div className="faq-answer">
               <p>{answer}</p>
-              <a className="text-link inline-link" href={href}>{linkText}<Icon name="arrow" /></a>
+              <Link className="text-link inline-link" to={href}>{linkText}<Icon name="arrow" /></Link>
             </div>
           </details>
         ))}

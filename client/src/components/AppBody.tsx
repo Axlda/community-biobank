@@ -1,5 +1,7 @@
+import { Link, useLocation, useNavigate } from 'react-router'
 import type { ReactNode } from 'react'
 import type { Role, User } from '../api'
+import useApplications from '../hooks/useApplications'
 import type { StudyCatalog } from '../hooks/useStudies'
 import ApplicationForm from '../pages/ApplicationForm'
 import Home from '../pages/Home'
@@ -14,15 +16,22 @@ type Props = {
   user: User | null
   loadingSession: boolean
   openLogin: (role: Role, next?: string) => void
+  onSessionInvalid: (user: User) => void
 }
 
-export default function AppBody({ path, catalog, user, loadingSession, openLogin }: Props) {
+export default function AppBody({ path, catalog, user, loadingSession, openLogin, onSessionInvalid }: Props) {
+  const { search, key } = useLocation()
+  const navigate = useNavigate()
+  const applicationStudyId = path === '/applications' ? new URLSearchParams(search).get('study') : null
+  const isDashboard = (path === '/applications' && !applicationStudyId && user?.role === 'patient') ||
+    (path === '/admin' && user?.role === 'admin')
+  const applicationList = useApplications(user, isDashboard ? key : null, onSessionInvalid)
   const studyId = /^\/studies\/([^/]+)$/.exec(path)?.[1]
   let page: ReactNode
 
   function apply(id: number) {
     const destination = `/applications?study=${id}`
-    if (user?.role === 'patient') window.location.assign(destination)
+    if (user?.role === 'patient') void navigate(destination)
     else openLogin('patient', destination)
   }
 
@@ -34,7 +43,6 @@ export default function AppBody({ path, catalog, user, loadingSession, openLogin
   } else if (path === '/applications' || path === '/admin') {
     const admin = path === '/admin'
     const expectedRole = admin ? 'admin' : 'patient'
-    const applicationStudyId = admin ? null : new URLSearchParams(window.location.search).get('study')
     const title = admin ? 'Admin dashboard' : applicationStudyId ? 'Apply for screening' : 'My Applications'
 
     if (loadingSession || user?.role !== expectedRole) {
@@ -47,7 +55,7 @@ export default function AppBody({ path, catalog, user, loadingSession, openLogin
               <p>{admin ? 'Log in with the classroom admin account to review applications.' :
                 'Log in with the classroom patient account to apply for screening or track an application.'}</p>
               <button className="button button-primary" type="button"
-                onClick={() => openLogin(expectedRole, path + window.location.search)}>
+                onClick={() => openLogin(expectedRole, path + search)}>
                 {admin ? 'Log in as admin' : 'Log in as patient'} <Icon name="arrow" />
               </button>
             </div>}
@@ -56,22 +64,23 @@ export default function AppBody({ path, catalog, user, loadingSession, openLogin
     } else if (applicationStudyId) {
       const study = catalog.status === 'ready' && catalog.studies.find(item =>
         String(item.id) === applicationStudyId && item.status === 'Recruiting' && item.demo)
-      page = study ? <ApplicationForm study={study} /> : (
+      page = study ? <ApplicationForm key={study.id} study={study}
+        onSubmitted={application => applicationList.updateApplications(items => [application, ...items])} /> : (
         <section className="container page-content narrow">
           <div className="page-heading"><h1>Apply for screening</h1></div>
           {catalog.status === 'loading' && <p role="status">Loading study…</p>}
           {catalog.status === 'error' && <p className="notice notice-error" role="alert">{catalog.message}</p>}
           {catalog.status === 'ready' && <div className="panel empty-state">
             <p>This study is unavailable for applications.</p>
-            <a className="text-link" href="/recruiting">Browse recruiting studies</a>
+            <Link className="text-link" to="/recruiting">Browse recruiting studies</Link>
           </div>}
         </section>
       )
-    } else page = <TrialApplications key={user.username} user={user} />
+    } else page = <TrialApplications user={user} list={applicationList} />
   } else page = (
     <section className="container page-content">
       <div className="page-heading"><h1>Page not found</h1></div>
-      <a className="text-link" href="/">Back to overview</a>
+      <Link className="text-link" to="/">Back to overview</Link>
     </section>
   )
 

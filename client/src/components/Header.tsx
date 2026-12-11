@@ -1,3 +1,4 @@
+import { Link } from 'react-router'
 import { useContext } from 'react'
 import { type User } from '../api'
 import { ThemeContext } from '../ThemeContext'
@@ -27,13 +28,13 @@ export default function Header({ path, recruitingDetail, onLogin, onLogout, user
   return (
     <header className="site-header">
       <div className="container header-inner">
-        <a className="wordmark" href="/">
+        <Link className="wordmark" to="/">
           <span className="wordmark-icon"><Icon name="mark" size={22} /></span>
           Community Biobank
-        </a>
+        </Link>
         <nav className="site-nav" aria-label="Main navigation">
           {links.map(({ href, title, active }) => (
-            <a key={href} href={href} aria-current={active ? 'page' : undefined}>{title}</a>
+            <Link key={href} to={href} aria-current={active ? 'page' : undefined}>{title}</Link>
           ))}
         </nav>
         <div className="header-actions">

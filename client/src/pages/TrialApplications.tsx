@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react'
+import { Link, useSearchParams } from 'react-router'
+import { useState } from 'react'
 import { api, errorMessage, type User } from '../api'
 import Dialog from '../components/Dialog'
 import Icon from '../components/Icon'
+import type { Application, ApplicationList, ApplicationStatus } from '../hooks/useApplications'
 
 const statuses = {
   submitted: {
@@ -36,21 +38,6 @@ const statuses = {
   },
 } as const
 
-type Status = keyof typeof statuses
-
-type Application = {
-  id: string
-  studyId: number
-  studyTitle: string
-  age: number
-  diagnosis: string
-  history: string
-  medications: string
-  status: Status
-  submittedAt: string
-  updatedAt: string
-}
-
 type Confirmation = { kind: 'reset' } | { kind: 'withdraw'; application: Application }
 
 type Decision = 'invited' | 'ineligible' | 'invitation_cancelled'
@@ -61,7 +48,7 @@ const dateFormat = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'Europe/Sarajevo',
 })
 
-function StatusBadge({ status }: { status: Status }) {
+function StatusBadge({ status }: { status: ApplicationStatus }) {
   const { title, tone, icon } = statuses[status]
   return <span className={`tag status-tag tag-${tone}`}><Icon name={icon} size={16} /> {title}</span>
 }
@@ -77,45 +64,25 @@ function ApplicationDetails({ item }: { item: Application }) {
   )
 }
 
-export default function TrialApplications({ user }: { user: User }) {
+export default function TrialApplications({ user, list }: { user: User; list: ApplicationList }) {
+  const [searchParams] = useSearchParams()
   const admin = user.role === 'admin'
-  const endpoint = admin ? '/api/admin/applications' : '/api/applications'
-  const [applications, setApplications] = useState<Application[]>([])
-  const [loadKey, setLoadKey] = useState(0)
-  const [loadedKey, setLoadedKey] = useState(-1)
-  const [loadError, setLoadError] = useState('')
+  const { endpoint, applications, loading, loadError, refreshing, updateApplications } = list
   const [error, setError] = useState('')
   const [feedback, setFeedback] = useState(
-    !admin && new URLSearchParams(window.location.search).get('submitted') === '1' ? 'Application submitted.' : '',
+    !admin && searchParams.get('submitted') === '1' ? 'Application submitted.' : '',
   )
   const [busy, setBusy] = useState(false)
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null)
-  const loading = loadedKey !== loadKey
-
-  useEffect(() => {
-    const controller = new AbortController()
-    api<{ applications: Application[] }>(endpoint, { signal: controller.signal })
-      .then(data => {
-        if (!controller.signal.aborted) {
-          setApplications(data.applications)
-          setLoadError('')
-        }
-      })
-      .catch(error => {
-        if (!controller.signal.aborted) setLoadError(errorMessage(error))
-      })
-      .finally(() => { if (!controller.signal.aborted) setLoadedKey(loadKey) })
-    return () => controller.abort()
-  }, [endpoint, loadKey])
 
   function refresh() {
     setFeedback('')
     setError('')
-    setLoadKey(value => value + 1)
+    list.refresh()
   }
 
   function update(application: Application) {
-    setApplications(items => items.map(item => item.id === application.id ? application : item))
+    updateApplications(items => items.map(item => item.id === application.id ? application : item))
     setFeedback(`Application updated. ${statuses[application.status].title}.`)
   }
 
@@ -151,7 +118,7 @@ export default function TrialApplications({ user }: { user: User }) {
           method: 'DELETE',
           body: JSON.stringify({ confirm: true }),
         })
-        setApplications([])
+        updateApplications(() => [])
         setFeedback(`Cleared ${count} demo ${count === 1 ? 'application' : 'applications'}.`)
       } else {
         const { application } = await api<{ application: Application }>(`${endpoint}/${confirmation.application.id}/withdraw`, {
@@ -183,7 +150,7 @@ export default function TrialApplications({ user }: { user: User }) {
         {admin
           ? <button className="button button-danger" type="button" disabled={busy || loading || !!loadError || applications.length === 0}
               onClick={() => { setError(''); setConfirmation({ kind: 'reset' }) }}>Clear all applications</button>
-          : <a className="button button-navy" href="/recruiting">Browse recruiting studies <Icon name="arrow" /></a>}
+          : <Link className="button button-navy" to="/recruiting">Browse recruiting studies <Icon name="arrow" /></Link>}
       </header>
 
       {feedback && <p className="notice notice-success" role="status"><Icon name="check" /> {feedback}</p>}
@@ -196,7 +163,7 @@ export default function TrialApplications({ user }: { user: User }) {
               <span className="tag tag-amber">Pending <strong>{pending}</strong></span>
               <span className="tag tag-green">Invited <strong>{invited}</strong></span></div>
           : <span />}
-        <button className="button button-secondary" type="button" disabled={busy || loading} onClick={refresh}>
+        <button className="button button-secondary" type="button" disabled={busy || refreshing} onClick={refresh}>
           <Icon name="refresh" /> Refresh {admin ? 'queue' : 'applications'}
         </button>
       </div>
@@ -207,7 +174,7 @@ export default function TrialApplications({ user }: { user: User }) {
           ? <div className="panel empty-state">
               <h2>No applications yet</h2>
               <p>{admin ? 'New patient applications will appear here.' : 'Choose a recruiting study to apply for screening.'}</p>
-              {!admin && <a className="text-link" href="/recruiting">Browse recruiting studies</a>}
+              {!admin && <Link className="text-link" to="/recruiting">Browse recruiting studies</Link>}
             </div>
           : <div className="content-stack">
               {applications.map(item => (
@@ -225,7 +192,7 @@ export default function TrialApplications({ user }: { user: User }) {
                       <ApplicationDetails item={item} />
                       {item.status === 'submitted' && (
                         <div className="review-actions">
-                          <a className="text-link" href={`/studies/${item.studyId}`}>Review study criteria</a>
+                          <Link className="text-link" to={`/studies/${item.studyId}`}>Review study criteria</Link>
                           <div className="button-row">
                             <button type="button" className="button button-primary" disabled={busy}
                               onClick={() => recordDecision(item.id, 'invited')}>Invite for screening</button>
@@ -244,7 +211,7 @@ export default function TrialApplications({ user }: { user: User }) {
                       <p className="notice status-message">{statuses[item.status].message}</p>
                       <ApplicationDetails item={item} />
                       <div className="application-card-footer">
-                        <a className="text-link" href={`/studies/${item.studyId}`}>Study details and compensation</a>
+                        <Link className="text-link" to={`/studies/${item.studyId}`}>Study details and compensation</Link>
                         {(item.status === 'submitted' || item.status === 'invited') && (
                           <button className="button button-danger" type="button" disabled={busy}
                             onClick={() => { setError(''); setConfirmation({ kind: 'withdraw', application: item }) }}>

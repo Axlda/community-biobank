@@ -1,22 +1,31 @@
-import { useState, type FormEvent } from 'react'
+import { Link, useNavigate } from 'react-router'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { api, errorMessage } from '../api'
 import Icon from '../components/Icon'
+import type { Application } from '../hooks/useApplications'
 import type { Study } from '../hooks/useStudies'
 
 const conditions = ['Type 2 diabetes', 'Another condition', 'No diagnosis']
 
-export default function ApplicationForm({ study }: { study: Study }) {
+export default function ApplicationForm({ study, onSubmitted }: { study: Study; onSubmitted: (application: Application) => void }) {
+  const navigate = useNavigate()
   const [busy, setBusy] = useState(false)
+  const request = useRef<AbortController | null>(null)
   const [error, setError] = useState('')
+
+  useEffect(() => () => request.current?.abort(), [])
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const fields = new FormData(event.currentTarget)
+    const controller = new AbortController()
+    request.current = controller
     setBusy(true)
     setError('')
     try {
-      await api('/api/applications', {
+      const { application } = await api<{ application: Application }>('/api/applications', {
         method: 'POST',
+        signal: controller.signal,
         body: JSON.stringify({
           studyId: study.id,
           age: Number(fields.get('age')),
@@ -25,8 +34,11 @@ export default function ApplicationForm({ study }: { study: Study }) {
           medications: fields.get('medications'),
         }),
       })
-      window.location.assign('/applications?submitted=1')
+      if (controller.signal.aborted) return
+      onSubmitted(application)
+      void navigate('/applications?submitted=1', { replace: true })
     } catch (error) {
+      if (controller.signal.aborted) return
       setError(errorMessage(error))
       setBusy(false)
     }
@@ -34,7 +46,7 @@ export default function ApplicationForm({ study }: { study: Study }) {
 
   return (
     <section className="container page-content narrow">
-      <a className="back-link" href={`/studies/${study.id}`}><Icon name="back" /> Study details</a>
+      <Link className="back-link" to={`/studies/${study.id}`}><Icon name="back" /> Study details</Link>
       <header className="page-heading">
         <h1>Apply for screening</h1>
         <p>{study.title}</p>
@@ -67,7 +79,7 @@ export default function ApplicationForm({ study }: { study: Study }) {
           <button className="button button-primary" type="submit" disabled={busy}>
             {busy ? 'Submitting…' : 'Submit application'}<Icon name="arrow" />
           </button>
-          <a className="text-link" href="/applications">My Applications</a>
+          <Link className="text-link" to="/applications">My Applications</Link>
         </div>
       </form>
     </section>

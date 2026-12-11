@@ -1,15 +1,16 @@
+import { Link } from 'react-router'
 export default function Footer() {
   return (
     <footer className="site-footer">
       <div className="container footer-inner">
         <div>
-          <a className="footer-brand" href="/">Community Biobank</a>
+          <Link className="footer-brand" to="/">Community Biobank</Link>
           <p>CS412 classroom prototype · Sarajevo, Bosnia and Herzegovina</p>
         </div>
         <nav aria-label="Footer navigation">
-          <a href="/recruiting">Be a volunteer</a>
-          <a href="/studies">Study Library</a>
-          <a href="/qa">Q&A</a>
+          <Link to="/recruiting">Be a volunteer</Link>
+          <Link to="/studies">Study Library</Link>
+          <Link to="/qa">Q&A</Link>
         </nav>
       </div>
     </footer>

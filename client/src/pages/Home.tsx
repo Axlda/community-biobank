@@ -1,3 +1,4 @@
+import { Link } from 'react-router'
 import Icon from '../components/Icon'
 import type { StudyCatalog } from '../hooks/useStudies'
 
@@ -19,9 +20,9 @@ export default function Home({ catalog }: { catalog: StudyCatalog }) {
                 and read public findings from completed research.
               </p>
               <div className="button-row hero-actions">
-                <a className="button button-primary" href="/recruiting">Be a volunteer <Icon name="arrow" /></a>
-                <a className="button button-secondary" href="/studies">Explore study library</a>
-                <a className="text-link" href="/qa">How participation works</a>
+                <Link className="button button-primary" to="/recruiting">Be a volunteer <Icon name="arrow" /></Link>
+                <Link className="button button-secondary" to="/studies">Explore study library</Link>
+                <Link className="text-link" to="/qa">How participation works</Link>
               </div>
             </div>
             <figure className="hero-image">
@@ -61,10 +62,10 @@ export default function Home({ catalog }: { catalog: StudyCatalog }) {
                 <div className="pathway-actions">
                   {featured && <p><span>Featured fictional study</span><strong>{featured.title}</strong></p>}
                   <div className="button-row">
-                    <a className="button button-navy" href={featured ? `/studies/${featured.id}` : '/recruiting'}>
+                    <Link className="button button-navy" to={featured ? `/studies/${featured.id}` : '/recruiting'}>
                       {featured ? 'View study details' : 'Browse recruiting studies'} <Icon name="arrow" />
-                    </a>
-                    <a className="text-link" href="/applications">My Applications</a>
+                    </Link>
+                    <Link className="text-link" to="/applications">My Applications</Link>
                   </div>
                 </div>
               </div>
@@ -78,7 +79,7 @@ export default function Home({ catalog }: { catalog: StudyCatalog }) {
                 <p>Search by title or topic to find methods, summaries of results, and links to original papers when available.</p>
                 <div className="pathway-actions">
                   <p><span>Public Study Library</span><strong>Published studies and labeled fictional examples</strong></p>
-                  <a className="button button-primary" href="/studies">Search public library <Icon name="arrow" /></a>
+                  <Link className="button button-primary" to="/studies">Search public library <Icon name="arrow" /></Link>
                 </div>
               </div>
             </article>

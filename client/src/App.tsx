@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { useLocation, useNavigate, useNavigationType } from 'react-router'
 import Header from './components/Header'
 import AppBody from './components/AppBody'
 import Footer from './components/Footer'
@@ -9,20 +10,20 @@ import useStudies from './hooks/useStudies'
 
 type Login = { role: Role; next?: string }
 
-function initialLogin(): Login | null {
-  const params = new URLSearchParams(window.location.search)
-  return params.get('login') === 'reviewer' ? { role: 'admin' } : null
-}
-
 export default function App() {
-  const path = window.location.pathname.replace(/\/+$/, '') || '/'
-  const params = new URLSearchParams(window.location.search)
+  const location = useLocation()
+  const navigate = useNavigate()
+  const navigationType = useNavigationType()
+  const previousLocation = useRef<typeof location | null>(null)
+  const sessionChanged = useRef(false)
+  const path = location.pathname.replace(/\/+$/, '') || '/'
+  const params = new URLSearchParams(location.search)
   const [dark, setDark] = useState(() => localStorage.getItem('biobank-theme') === 'dark')
   const [user, setUser] = useState<User | null>(null)
   const [loadingSession, setLoadingSession] = useState(true)
   const [sessionError, setSessionError] = useState('')
   const [loggingOut, setLoggingOut] = useState(false)
-  const [login, setLogin] = useState<Login | null>(initialLogin)
+  const [login, setLogin] = useState<Login | null>(() => params.get('login') === 'reviewer' ? { role: 'admin' } : null)
   const catalog = useStudies()
   const currentStudy = catalog.status === 'ready'
     ? catalog.studies.find(study => path === `/studies/${study.id}`)
@@ -41,6 +42,21 @@ export default function App() {
   }, [pageTitle])
 
   useEffect(() => {
+    if (previousLocation.current === location) return
+    const isInitialPage = previousLocation.current === null
+    previousLocation.current = location
+
+    const main = document.getElementById('main-content')
+    if (!isInitialPage) main?.focus({ preventScroll: true })
+
+    if (location.hash) {
+      document.getElementById(location.hash.slice(1))?.scrollIntoView()
+    } else if (!isInitialPage && navigationType !== 'POP') {
+      window.scrollTo(0, 0)
+    }
+  }, [location, navigationType])
+
+  useEffect(() => {
     localStorage.setItem('biobank-theme', dark ? 'dark' : 'light')
     document.documentElement.style.colorScheme = dark ? 'dark' : 'light'
   }, [dark])
@@ -48,10 +64,14 @@ export default function App() {
   useEffect(() => {
     const controller = new AbortController()
     api<{ user: User | null }>('/api/session', { signal: controller.signal })
-      .then(result => { if (!controller.signal.aborted) setUser(result.user) })
-      .catch(error => { if (!controller.signal.aborted) setSessionError(errorMessage(error)) })
+      .then(result => { if (!controller.signal.aborted && !sessionChanged.current) setUser(result.user) })
+      .catch(error => { if (!controller.signal.aborted && !sessionChanged.current) setSessionError(errorMessage(error)) })
       .finally(() => { if (!controller.signal.aborted) setLoadingSession(false) })
     return () => controller.abort()
+  }, [])
+
+  const clearExpiredSession = useCallback((account: User) => {
+    setUser(current => current === account ? null : current)
   }, [])
 
   function openLogin(role: Role = 'patient', next?: string) {
@@ -59,11 +79,13 @@ export default function App() {
   }
 
   function finishLogin(account: User) {
+    sessionChanged.current = true
+    setLoadingSession(false)
     setUser(account)
     setSessionError('')
     setLogin(null)
-    const next = account.role === 'admin' ? '/admin' : login?.next ?? (path === '/admin' ? '/applications' : path)
-    if (next !== path && next !== path + window.location.search) window.location.assign(next)
+    const next = account.role === 'admin' ? '/admin' : login?.next ?? (path === '/admin' ? '/applications' : undefined)
+    if (next && next !== location.pathname + location.search) void navigate(next)
   }
 
   async function logout() {
@@ -71,6 +93,7 @@ export default function App() {
     setSessionError('')
     try {
       await api('/api/session', { method: 'DELETE', body: '{}' })
+      sessionChanged.current = true
       setUser(null)
     } catch (error) {
       setSessionError(errorMessage(error))
@@ -85,7 +108,8 @@ export default function App() {
         <a href="#main-content" className="skip-link">Skip to content</a>
         <Header path={path} recruitingDetail={currentStudy?.status === 'Recruiting'} user={user} onLogin={() => openLogin()} onLogout={logout} loggingOut={loggingOut} />
         {sessionError && <p className="container notice notice-error site-notice" role="alert">{sessionError}</p>}
-        <AppBody path={path} catalog={catalog} user={user} loadingSession={loadingSession} openLogin={openLogin} />
+        <AppBody key={user?.username ?? 'guest'} path={path} catalog={catalog} user={user}
+          loadingSession={loadingSession} openLogin={openLogin} onSessionInvalid={clearExpiredSession} />
         <Footer />
         {login && <TrialLoginDialog initialRole={login.role} onClose={() => setLogin(null)} onLogin={finishLogin} />}
       </div>
