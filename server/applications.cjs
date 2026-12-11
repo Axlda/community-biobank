@@ -2,6 +2,21 @@ const { randomUUID } = require('node:crypto')
 const { requireRole } = require('./session.cjs')
 
 const conditions = ['Type 2 diabetes', 'Another condition', 'No diagnosis']
+const decisions = ['invited', 'ineligible', 'invitation_cancelled']
+const changedMessage = 'This application has changed. Refresh the list for its current status.'
+
+function ensureContactColumns(db) {
+  db.exec('BEGIN IMMEDIATE')
+  try {
+    const columns = db.prepare('PRAGMA table_info(applications)').all().map(column => column.name)
+    if (!columns.includes('applicant_name')) db.exec('ALTER TABLE applications ADD COLUMN applicant_name TEXT')
+    if (!columns.includes('applicant_email')) db.exec('ALTER TABLE applications ADD COLUMN applicant_email TEXT')
+    db.exec('COMMIT')
+  } catch (error) {
+    db.exec('ROLLBACK')
+    throw error
+  }
+}
 
 function registerApplications(app, db, recruitingStudyIds) {
   db.exec(`
@@ -9,6 +24,8 @@ function registerApplications(app, db, recruitingStudyIds) {
       id TEXT PRIMARY KEY,
       patient_username TEXT NOT NULL,
       study_id INTEGER NOT NULL REFERENCES studies (id),
+      applicant_name TEXT,
+      applicant_email TEXT,
       age INTEGER NOT NULL CHECK (age BETWEEN 1 AND 120),
       diagnosis TEXT NOT NULL,
       history TEXT NOT NULL,
@@ -20,9 +37,11 @@ function registerApplications(app, db, recruitingStudyIds) {
     CREATE UNIQUE INDEX IF NOT EXISTS one_active_application_per_study
       ON applications (patient_username, study_id) WHERE status IN ('submitted', 'invited');
   `)
+  ensureContactColumns(db)
 
   const selectApplications = `
-    SELECT applications.id, study_id AS studyId, studies.title AS studyTitle, age, diagnosis,
+    SELECT applications.id, study_id AS studyId, studies.title AS studyTitle,
+      applicant_name AS applicantName, applicant_email AS applicantEmail, age, diagnosis,
       history, medications, status, submitted_at AS submittedAt, updated_at AS updatedAt
     FROM applications JOIN studies ON studies.id = study_id
   `
@@ -31,16 +50,24 @@ function registerApplications(app, db, recruitingStudyIds) {
   const adminList = db.prepare(`${selectApplications} ${order}`)
   const find = db.prepare(`${selectApplications} WHERE applications.id = ?`)
   const insert = db.prepare(`
-    INSERT INTO applications (id, patient_username, study_id, age, diagnosis, history, medications,
-      status, submitted_at, updated_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, 'submitted', ?, ?)
+    INSERT INTO applications (id, patient_username, study_id, applicant_name, applicant_email,
+      age, diagnosis, history, medications, status, submitted_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'submitted', ?, ?)
     ON CONFLICT (patient_username, study_id) WHERE status IN ('submitted', 'invited') DO NOTHING
   `)
   const withdraw = db.prepare(`
     UPDATE applications SET status = 'withdrawn', updated_at = ?
     WHERE id = ? AND patient_username = ? AND status IN ('submitted', 'invited')
   `)
-  const decide = db.prepare('UPDATE applications SET status = ?, updated_at = ? WHERE id = ? AND status = ?')
+  const decide = db.prepare(`
+    UPDATE applications SET status = ?, updated_at = ? WHERE id = ? AND status = ?
+      AND (? <> 'invited' OR NOT EXISTS (
+        SELECT 1 FROM applications AS active
+        WHERE active.patient_username = applications.patient_username
+          AND active.study_id = applications.study_id AND active.id <> applications.id
+          AND active.status IN ('submitted', 'invited')
+      ))
+  `)
   const deleteAll = db.prepare('DELETE FROM applications')
 
   app.get('/api/applications', requireRole('patient'), (req, res) => {
@@ -48,9 +75,17 @@ function registerApplications(app, db, recruitingStudyIds) {
   })
 
   app.post('/api/applications', requireRole('patient'), (req, res) => {
-    const { studyId, age, diagnosis, history, medications = '' } = req.body ?? {}
+    const { studyId, applicantName, applicantEmail, age, diagnosis, history, medications = '' } = req.body ?? {}
     if (!recruitingStudyIds.has(studyId)) {
       return res.status(400).json({ message: 'Choose a recruiting study first.' })
+    }
+    const name = typeof applicantName === 'string' ? applicantName.trim() : ''
+    const email = typeof applicantEmail === 'string' ? applicantEmail.trim() : ''
+    if (!name || name.length > 100) {
+      return res.status(400).json({ message: 'Enter a fictional name of up to 100 characters.' })
+    }
+    if (email.length > 254 || !/^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(email)) {
+      return res.status(400).json({ message: 'Enter a valid fictional email address, such as amira@example.com.' })
     }
     if (!Number.isInteger(age) || age < 1 || age > 120 || !conditions.includes(diagnosis) ||
         typeof history !== 'string' || !history.trim() || history.length > 600 ||
@@ -60,7 +95,8 @@ function registerApplications(app, db, recruitingStudyIds) {
 
     const id = randomUUID()
     const now = new Date().toISOString()
-    const result = insert.run(id, req.user.username, studyId, age, diagnosis, history.trim(), medications.trim(), now, now)
+    const result = insert.run(id, req.user.username, studyId, name, email,
+      age, diagnosis, history.trim(), medications.trim(), now, now)
     if (!result.changes) {
       return res.status(409).json({ message: 'You already have an active application for this study. Open My Applications to track it.' })
     }
@@ -80,15 +116,30 @@ function registerApplications(app, db, recruitingStudyIds) {
   })
 
   app.patch('/api/admin/applications/:id', requireRole('admin'), (req, res) => {
-    const { status } = req.body ?? {}
-    if (!['invited', 'ineligible', 'invitation_cancelled'].includes(status)) {
+    const { status, expectedStatus } = req.body ?? {}
+    if (!decisions.includes(status)) {
       return res.status(400).json({ message: 'Choose a valid application decision.' })
     }
 
-    const previous = status === 'invitation_cancelled' ? 'invited' : 'submitted'
-    const result = decide.run(status, new Date().toISOString(), req.params.id, previous)
+    const previous = find.get(req.params.id)
+    if (!previous) return res.status(409).json({ message: changedMessage })
+    if (previous.status === 'withdrawn') {
+      return res.status(409).json({ message: 'The patient canceled this application.' })
+    }
+    if (previous.status === status) return res.json({ application: previous })
+    if (expectedStatus !== undefined && expectedStatus !== previous.status) {
+      return res.status(409).json({ message: changedMessage })
+    }
+    if (status === 'invitation_cancelled' && previous.status !== 'invited') {
+      return res.status(409).json({ message: 'Only an active screening invitation can be canceled.' })
+    }
+
+    const result = decide.run(status, new Date().toISOString(), req.params.id, previous.status, status)
     if (!result.changes) {
-      return res.status(409).json({ message: 'This application has changed. Refresh the list for its current status.' })
+      if (status === 'invited' && find.get(req.params.id)?.status === previous.status) {
+        return res.status(409).json({ message: 'This patient already has another active application for the same study.' })
+      }
+      return res.status(409).json({ message: changedMessage })
     }
     res.json({ application: find.get(req.params.id) })
   })

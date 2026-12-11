@@ -429,6 +429,7 @@ textarea { resize: vertical; }
 .dashboard-toolbar .button { min-height: 36px; font-size: .83rem; }
 .application-card { display: grid; gap: 1rem; }
 .application-card-heading { display: flex; flex-wrap: wrap; align-items: flex-start; gap: .6rem 1rem; justify-content: space-between; }
+.application-card-heading > div { min-width: 0; overflow-wrap: anywhere; }
 .application-card-heading h2 { margin-top: .32rem; font-size: clamp(1.12rem, 2.2vw, 1.38rem); }
 .record-meta { color: var(--muted); font-size: .83rem; }
 .status-message { margin: 0; }

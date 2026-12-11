@@ -53,9 +53,11 @@ function StatusBadge({ status }: { status: ApplicationStatus }) {
   return <span className={`tag status-tag tag-${tone}`}><Icon name={icon} size={16} /> {title}</span>
 }
 
-function ApplicationDetails({ item }: { item: Application }) {
+function ApplicationDetails({ item, showName }: { item: Application; showName: boolean }) {
   return (
     <dl className="application-details">
+      {showName && <div><dt>Full name</dt><dd>{item.applicantName || 'Not provided'}</dd></div>}
+      <div><dt>Email address</dt><dd>{item.applicantEmail || 'Not provided'}</dd></div>
       <div><dt>Fictional age</dt><dd>{item.age}</dd></div>
       <div><dt>Diagnosis status</dt><dd>{item.diagnosis}</dd></div>
       <div><dt>Current medications</dt><dd>{item.medications || 'None listed'}</dd></div>
@@ -100,11 +102,11 @@ export default function TrialApplications({ user, list }: { user: User; list: Ap
     }
   }
 
-  function recordDecision(id: string, status: Decision) {
+  function recordDecision(item: Application, status: Decision) {
     void runAction(async () => {
-      const { application } = await api<{ application: Application }>(`${endpoint}/${id}`, {
+      const { application } = await api<{ application: Application }>(`${endpoint}/${item.id}`, {
         method: 'PATCH',
-        body: JSON.stringify({ status }),
+        body: JSON.stringify({ status, expectedStatus: item.status }),
       })
       update(application)
     })
@@ -182,34 +184,33 @@ export default function TrialApplications({ user, list }: { user: User; list: Ap
                   <header className="application-card-heading">
                     <div>
                       <p className="record-meta">Submitted <time dateTime={item.submittedAt}>{dateFormat.format(new Date(item.submittedAt))}</time></p>
-                      <h2>{item.studyTitle}</h2>
+                      <h2>{admin && item.applicantName ? item.applicantName : item.studyTitle}</h2>
+                      {admin && item.applicantName && <p className="record-meta">{item.studyTitle}</p>}
                     </div>
                     <StatusBadge status={item.status} />
                   </header>
                   {admin ? (
                     <details className="review-details">
                       <summary>Review application <Icon name="chevron" /></summary>
-                      <ApplicationDetails item={item} />
-                      {item.status === 'submitted' && (
+                      <ApplicationDetails item={item} showName={!item.applicantName} />
+                      {item.status !== 'withdrawn' && (
                         <div className="review-actions">
                           <Link className="text-link" to={`/studies/${item.studyId}`}>Review study criteria</Link>
                           <div className="button-row">
-                            <button type="button" className="button button-primary" disabled={busy}
-                              onClick={() => recordDecision(item.id, 'invited')}>Invite for screening</button>
-                            <button type="button" className="button button-secondary" disabled={busy}
-                              onClick={() => recordDecision(item.id, 'ineligible')}>Mark as ineligible</button>
+                            <button type="button" className="button button-primary" disabled={busy || item.status === 'invited'}
+                              onClick={() => recordDecision(item, 'invited')}>Invite for screening</button>
+                            <button type="button" className="button button-danger" disabled={busy || item.status === 'ineligible'}
+                              onClick={() => recordDecision(item, 'ineligible')}>Mark as ineligible</button>
+                            <button type="button" className="button button-secondary" disabled={busy || item.status !== 'invited'}
+                              onClick={() => recordDecision(item, 'invitation_cancelled')}>Cancel invitation</button>
                           </div>
                         </div>
-                      )}
-                      {item.status === 'invited' && (
-                        <button type="button" className="button button-danger" disabled={busy}
-                          onClick={() => recordDecision(item.id, 'invitation_cancelled')}>Withdraw invitation</button>
                       )}
                     </details>
                   ) : (
                     <>
                       <p className="notice status-message">{statuses[item.status].message}</p>
-                      <ApplicationDetails item={item} />
+                      <ApplicationDetails item={item} showName />
                       <div className="application-card-footer">
                         <Link className="text-link" to={`/studies/${item.studyId}`}>Study details and compensation</Link>
                         {(item.status === 'submitted' || item.status === 'invited') && (

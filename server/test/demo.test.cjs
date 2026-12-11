@@ -10,6 +10,8 @@ const patient = { role: 'patient', username: 'patient_1', password: process.env.
 const admin = { role: 'admin', username: 'admin_1', password: process.env.DEMO_ADMIN_PASSWORD || 'Reviewer123' }
 const application = {
   studyId: 2,
+  applicantName: 'Amira Kovač',
+  applicantEmail: 'amira@example.com',
   age: 46,
   diagnosis: 'Type 2 diabetes',
   history: 'Fictional history for a classroom demonstration.',
@@ -77,6 +79,8 @@ test('demo accounts enforce their roles and persist screening decisions until an
     method: 'DELETE', body: { confirm: true }, cookie: patientCookie,
   })).status, 403)
   assert.equal((await patientRequest('', { method: 'POST', body: { ...application, studyId: 3 } })).status, 400)
+  assert.equal((await patientRequest('', { method: 'POST', body: { ...application, applicantName: ' ' } })).status, 400)
+  assert.equal((await patientRequest('', { method: 'POST', body: { ...application, applicantEmail: 'amira' } })).status, 400)
 
   const attempts = await Promise.all([
     patientRequest('', { method: 'POST', body: application }),
@@ -84,25 +88,42 @@ test('demo accounts enforce their roles and persist screening decisions until an
   ])
   assert.deepEqual(attempts.map(result => result.status).sort(), [201, 409])
   const id = attempts.find(result => result.status === 201).data.application.id
-  assert.equal((await adminRequest('')).data.applications[0].status, 'submitted')
+  const received = (await adminRequest('')).data.applications[0]
+  assert.equal(received.status, 'submitted')
+  assert.equal(received.applicantName, application.applicantName)
+  assert.equal(received.applicantEmail, application.applicantEmail)
 
-  const decide = (status, applicationId = id) => adminRequest(`/${applicationId}`, { method: 'PATCH', body: { status } })
+  const decide = (status, applicationId = id, expectedStatus) => adminRequest(`/${applicationId}`, {
+    method: 'PATCH', body: { status, expectedStatus },
+  })
   assert.equal((await decide('invitation_cancelled')).status, 409)
   assert.equal((await decide('invited')).status, 200)
 
   await server.close()
   server = await runServer(file)
-  assert.equal((await patientRequest('')).data.applications[0].status, 'invited')
+  const afterRestart = (await patientRequest('')).data.applications[0]
+  assert.equal(afterRestart.status, 'invited')
+  assert.equal(afterRestart.applicantEmail, application.applicantEmail)
+  assert.equal((await decide('ineligible', id, 'submitted')).status, 409)
+  assert.equal((await decide('ineligible', id, 'invited')).data.application.status, 'ineligible')
+  assert.equal((await decide('invited', id, 'ineligible')).data.application.status, 'invited')
   assert.equal((await decide('invitation_cancelled')).status, 200)
   assert.equal((await patientRequest('')).data.applications[0].status, 'invitation_cancelled')
+  assert.equal((await decide('invited', id, 'invitation_cancelled')).status, 200)
+  assert.equal((await decide('invitation_cancelled', id, 'invited')).status, 200)
 
   const second = (await patientRequest('', { method: 'POST', body: application })).data.application.id
+  const overlapping = await decide('invited', id, 'invitation_cancelled')
+  assert.equal(overlapping.status, 409)
+  assert.match(overlapping.data.message, /another active application/)
   assert.equal((await decide('ineligible', second)).status, 200)
   assert.equal((await patientRequest('')).data.applications.find(item => item.id === second).status, 'ineligible')
 
   const third = (await patientRequest('', { method: 'POST', body: application })).data.application.id
   assert.equal((await patientRequest(`/${third}/withdraw`, { method: 'PATCH', body: {} })).status, 200)
   assert.equal((await adminRequest('')).data.applications.find(item => item.id === third).status, 'withdrawn')
+  assert.equal((await decide('invited', third)).status, 409)
+  assert.equal((await decide('ineligible', third)).status, 409)
 
   assert.equal((await adminRequest('', { method: 'DELETE', body: { confirm: false } })).status, 400)
   assert.equal((await adminRequest('', { method: 'DELETE', body: { confirm: true } })).data.count, 3)
@@ -112,4 +133,37 @@ test('demo accounts enforce their roles and persist screening decisions until an
 
   assert.equal((await server.request('/session', { method: 'DELETE', body: {}, cookie: adminCookie })).status, 204)
   assert.equal((await adminRequest('')).status, 401)
+})
+
+test('adding contact fields preserves older applications and their decisions', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'biobank-legacy-test-'))
+  const file = join(dir, 'legacy.sqlite')
+  let server
+  t.after(async () => {
+    await server?.close()
+    await rm(dir, { recursive: true, force: true })
+  })
+  const { db } = createApp(file)
+  db.exec(`
+    ALTER TABLE applications DROP COLUMN applicant_name;
+    ALTER TABLE applications DROP COLUMN applicant_email;
+    INSERT INTO applications (id, patient_username, study_id, age, diagnosis, history, medications,
+      status, submitted_at, updated_at)
+    VALUES ('legacy', 'patient_1', 2, 41, 'Type 2 diabetes', 'Fictional legacy history', '',
+      'ineligible', '2026-12-08T09:00:00Z', '2026-12-08T09:20:00Z');
+  `)
+  db.close()
+
+  server = await runServer(file)
+  const { cookie } = await server.request('/session', { method: 'POST', body: admin })
+  const { data } = await server.request('/admin/applications', { cookie })
+  const [saved] = data.applications
+  assert.equal(saved.id, 'legacy')
+  assert.equal(saved.status, 'ineligible')
+  assert.equal(saved.history, 'Fictional legacy history')
+  assert.equal(saved.applicantName, null)
+  assert.equal(saved.applicantEmail, null)
+  assert.equal((await server.request('/admin/applications/legacy', {
+    method: 'PATCH', body: { status: 'invited', expectedStatus: 'ineligible' }, cookie,
+  })).status, 200)
 })

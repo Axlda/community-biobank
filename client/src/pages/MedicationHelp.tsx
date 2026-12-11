@@ -19,7 +19,7 @@ const questions = [
   {
     id: 'application-info',
     question: 'What information does the application ask for?',
-    answer: 'The form asks for age, diagnosis status, relevant medical history, and optional current medications. Use fictional information for every field in this classroom demo.',
+    answer: 'The form asks for your name, email address, age, diagnosis status, relevant medical history, and optional current medications. Use fictional information for every field in this classroom demo.',
     href: '/recruiting',
     linkText: 'Find a study and apply',
   },

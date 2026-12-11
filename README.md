@@ -44,9 +44,9 @@ These are classroom credentials. Set `DEMO_PATIENT_PASSWORD` and `DEMO_ADMIN_PAS
 ## Presentation walkthrough
 
 1. Open **Q&A** and expand the questions about study medication and screening. Follow an in-site link to **Be a volunteer**.
-2. Open **Community Treatment Study**. Show eligibility, what visits involve, and compensation. Select **Apply for screening**, log in as a patient, and enter fictional information. The patient sees **Pending review** in **My Applications**.
-3. Sign out. Open **Log in** in the header and select **Log in as admin**. Open the patient’s application and choose **Invite for screening**, or **Mark as ineligible** when appropriate.
-4. Sign back in as the patient and show the decision in **My Applications**. The patient can cancel an active application. The admin can withdraw an existing invitation.
+2. Open **Community Treatment Study**. Show eligibility, what visits involve, and compensation. Select **Apply for screening**, log in as a patient, and enter a fictional name, email address, and health information. The patient sees **Pending review** in **My Applications**.
+3. Sign out. Open **Log in** in the header and select **Log in as admin**. Open the patient’s application to see their details. The admin can invite the patient, mark them as ineligible, revise a decision, or cancel an active invitation.
+4. Sign back in as the patient and show the latest decision in **My Applications**. The patient can cancel an active application.
 5. Open the public **Study Library** and search for `diabetes`. Point out the fictional **Community Health Sample Study** in the topic matches. Open the published **Diabetes Prevention Program** to read its methods, findings, and original-paper link.
 
 To start over, use **Clear all applications** in the admin dashboard and confirm the reset. It deletes the fictional applications and decisions. The study catalog and demo accounts remain available. Applications from the earlier browser-only demo stay local to that browser and are not imported into SQLite.

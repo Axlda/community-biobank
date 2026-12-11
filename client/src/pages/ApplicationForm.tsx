@@ -28,6 +28,8 @@ export default function ApplicationForm({ study, onSubmitted }: { study: Study; 
         signal: controller.signal,
         body: JSON.stringify({
           studyId: study.id,
+          applicantName: fields.get('applicantName'),
+          applicantEmail: fields.get('applicantEmail'),
           age: Number(fields.get('age')),
           diagnosis: fields.get('diagnosis'),
           history: fields.get('history'),
@@ -51,8 +53,18 @@ export default function ApplicationForm({ study, onSubmitted }: { study: Study; 
         <h1>Apply for screening</h1>
         <p>{study.title}</p>
       </header>
-      <form className="panel form-stack" onSubmit={submit}>
-        <p className="notice"><Icon name="info" /> Use fictional medical information for this classroom demo.</p>
+      <form className="panel form-stack" autoComplete="off" onSubmit={submit}>
+        <p className="notice"><Icon name="info" /> Use a fictional name, email address, and medical information for this classroom demo.</p>
+        <div className="form-columns">
+          <label className="field-label">
+            Full name
+            <input name="applicantName" placeholder="Amira Kovač" maxLength={100} required />
+          </label>
+          <label className="field-label">
+            Email address
+            <input name="applicantEmail" type="email" placeholder="amira@example.com" maxLength={254} required />
+          </label>
+        </div>
         <div className="form-columns">
           <label className="field-label">
             Fictional age
