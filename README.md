@@ -71,6 +71,15 @@ npm --prefix client run build
 npm --prefix server test
 ```
 
+Run the browser regression tests with Playwright. From the repository root, install Chromium once and run the suite.
+
+```bash
+npm --prefix client exec -- playwright install chromium
+npm --prefix client run test:e2e
+```
+
+The browser tests start a separate server with an in-memory SQLite database on port 3011.
+
 ## Team
 
 - Luka

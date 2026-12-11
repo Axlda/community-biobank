@@ -57,11 +57,14 @@ export default function useStudies() {
       if (!response.ok) throw new Error('Request failed')
 
       const studies: Study[] = await response.json()
-      if (!controller.signal.aborted) dispatch({ type: 'loaded', studies })
+      if (controller.signal.aborted) return false
+      dispatch({ type: 'loaded', studies })
+      return true
     } catch {
       if (!controller.signal.aborted) {
         dispatch({ type: 'failed', message: 'Studies could not load. Refresh to try again.' })
       }
+      return false
     }
   }, [])
 

@@ -23,6 +23,7 @@ type Snapshot = {
   applications: Application[]
   error: string
   revision: number
+  visit: string | null
 }
 
 export default function useApplications(user: User | null, visit: string | null, onSessionInvalid: (user: User) => void) {
@@ -42,7 +43,7 @@ export default function useApplications(user: User | null, visit: string | null,
       .then(({ applications }) => {
         if (controller.signal.aborted) return
         loadedOwner.current = user
-        setSnapshot({ owner: user, applications, error: '', revision })
+        setSnapshot({ owner: user, applications, error: '', revision, visit })
       })
       .catch(error => {
         if (controller.signal.aborted) return
@@ -56,6 +57,7 @@ export default function useApplications(user: User | null, visit: string | null,
           applications: previous?.owner === user ? previous.applications : [],
           error: errorMessage(error),
           revision,
+          visit,
         }))
       })
     return () => controller.abort()
@@ -69,6 +71,7 @@ export default function useApplications(user: User | null, visit: string | null,
       applications: update(previous?.owner === user ? previous.applications : []),
       error: '',
       revision,
+      visit,
     }))
   }
 
@@ -78,6 +81,7 @@ export default function useApplications(user: User | null, visit: string | null,
     loadError: current?.error ?? '',
     loading: current === null,
     refreshing: current?.revision !== revision,
+    checkingVisit: visit !== null && (current?.visit !== visit || current.revision !== revision),
     refresh: () => setRevision(value => value + 1),
     updateApplications,
   }

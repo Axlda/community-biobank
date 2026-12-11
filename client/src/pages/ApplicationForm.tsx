@@ -2,12 +2,41 @@ import { Link, useNavigate } from 'react-router'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { api, errorMessage } from '../api'
 import Icon from '../components/Icon'
-import type { Application } from '../hooks/useApplications'
+import type { Application, ApplicationList } from '../hooks/useApplications'
 import type { Study } from '../hooks/useStudies'
 
 const conditions = ['Type 2 diabetes', 'Another condition', 'No diagnosis']
 
-export default function ApplicationForm({ study, onSubmitted }: { study: Study; onSubmitted: (application: Application) => void }) {
+export default function ApplicationForm({ study, list }: { study: Study; list: ApplicationList }) {
+  const alreadyApplied = list.applications.some(application =>
+    application.studyId === study.id && (application.status === 'submitted' || application.status === 'invited'))
+
+  if (list.checkingVisit || list.loadError || alreadyApplied) {
+    return (
+      <section className="container page-content narrow">
+        <Link className="back-link" to={`/studies/${study.id}`}><Icon name="back" /> Study details</Link>
+        <header className="page-heading"><h1>Apply for screening</h1><p>{study.title}</p></header>
+        <div className="panel empty-state">
+          {list.checkingVisit ? <p className="muted" role="status">Checking for an existing application…</p> : list.loadError ? (
+            <>
+              <p className="notice notice-error" role="alert">{list.loadError}</p>
+              <button className="button button-secondary" type="button" onClick={list.refresh}>Try again</button>
+            </>
+          ) : (
+            <>
+              <p>You already have an active application for this study.</p>
+              <Link className="button button-primary" to="/applications">Go to My Applications <Icon name="arrow" /></Link>
+            </>
+          )}
+        </div>
+      </section>
+    )
+  }
+
+  return <ApplicationFields study={study} onSubmitted={item => list.updateApplications(items => [item, ...items])} />
+}
+
+function ApplicationFields({ study, onSubmitted }: { study: Study; onSubmitted: (application: Application) => void }) {
   const navigate = useNavigate()
   const [busy, setBusy] = useState(false)
   const request = useRef<AbortController | null>(null)

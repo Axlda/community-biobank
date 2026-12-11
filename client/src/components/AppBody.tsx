@@ -29,9 +29,9 @@ export default function AppBody({ path, studies, user, loadingSession, openLogin
   const applicationStudyId = path === '/applications' ? params.get('study') : null
   const managingStudies = path === '/admin' && params.get('view') === 'studies'
   const editingStudyId = path === '/admin' ? params.get('edit') : null
-  const isDashboard = (path === '/applications' && !applicationStudyId && user?.role === 'patient') ||
+  const needsApplications = (path === '/applications' && user?.role === 'patient') ||
     (path === '/admin' && !managingStudies && editingStudyId === null && user?.role === 'admin')
-  const applicationList = useApplications(user, isDashboard ? key : null, onSessionInvalid)
+  const applicationList = useApplications(user, needsApplications ? key : null, onSessionInvalid)
   const studyId = /^\/studies\/([^/]+)$/.exec(path)?.[1]
   let page: ReactNode
 
@@ -70,10 +70,10 @@ export default function AppBody({ path, studies, user, loadingSession, openLogin
         </section>
       )
     } else if (addingStudy) {
-      page = <StudyForm onSaved={studies.saveStudy} />
+      page = <StudyForm onSaved={studies.saveStudy} refreshStudies={studies.refresh} />
     } else if (editingStudyId !== null) {
       const study = catalog.status === 'ready' && catalog.studies.find(item => String(item.id) === editingStudyId)
-      page = study ? <StudyForm key={study.id} study={study} onSaved={studies.saveStudy} /> : (
+      page = study ? <StudyForm key={study.id} study={study} onSaved={studies.saveStudy} refreshStudies={studies.refresh} /> : (
         <section className="container page-content narrow">
           <div className="page-heading"><h1>Edit study</h1></div>
           {catalog.status === 'loading' && <p role="status">Loading study…</p>}
@@ -87,8 +87,7 @@ export default function AppBody({ path, studies, user, loadingSession, openLogin
     } else if (applicationStudyId) {
       const study = catalog.status === 'ready' && catalog.studies.find(item =>
         String(item.id) === applicationStudyId && item.status === 'Recruiting' && item.demo)
-      page = study ? <ApplicationForm key={study.id} study={study}
-        onSubmitted={application => applicationList.updateApplications(items => [application, ...items])} /> : (
+      page = study ? <ApplicationForm key={study.id} study={study} list={applicationList} /> : (
         <section className="container page-content narrow">
           <div className="page-heading"><h1>Apply for screening</h1></div>
           {catalog.status === 'loading' && <p role="status">Loading study…</p>}
