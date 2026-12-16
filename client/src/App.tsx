@@ -8,7 +8,7 @@ import { ThemeContext } from './ThemeContext'
 import { api, errorMessage, type Role, type User } from './api'
 import useStudies from './hooks/useStudies'
 
-type Login = { role: Role; next?: string }
+type Login = { role: Role; next?: string; register?: boolean }
 
 export default function App() {
   const location = useLocation()
@@ -35,6 +35,8 @@ export default function App() {
     '/applications': params.has('study') ? 'Apply for screening' : 'My Applications',
     '/admin': params.has('edit') ? 'Edit study' : params.get('view') === 'studies' ? 'Manage studies' : 'Admin dashboard',
     '/admin/studies/new': 'Add study',
+    '/admin/applications': 'Applications',
+    '/admin/users': 'Users',
     '/qa': 'Questions & answers',
     '/medication-help': 'Questions & answers',
   } as Record<string, string>)[path]
@@ -99,11 +101,15 @@ export default function App() {
     setUser(account)
     setSessionError('')
     setLogin(null)
-    const onAdminPage = path === '/admin' || path === '/admin/studies/new'
+    const onAdminPage = path === '/admin' || path.startsWith('/admin/')
     const next = account.role === 'admin'
       ? onAdminPage ? location.pathname + location.search : '/admin'
       : onAdminPage ? '/applications' : login?.next
     if (next && next !== location.pathname + location.search) void navigate(next)
+  }
+
+  function openRegistration() {
+    setLogin({ role: 'patient', register: true })
   }
 
   async function logout() {
@@ -113,6 +119,7 @@ export default function App() {
       await api('/api/session', { method: 'DELETE', body: '{}' })
       sessionChanged.current = true
       setUser(null)
+      if (path === '/admin' || path.startsWith('/admin/')) void navigate('/')
     } catch (error) {
       setSessionError(errorMessage(error))
     } finally {
@@ -124,12 +131,12 @@ export default function App() {
     <ThemeContext.Provider value={{ dark, toggleTheme: () => setDark(current => !current) }}>
       <div data-theme={dark ? 'dark' : 'light'} className="app-shell">
         <a href="#main-content" className="skip-link">Skip to content</a>
-        <Header path={path} recruitingDetail={currentStudy?.status === 'Recruiting'} user={user} onLogin={() => openLogin()} onLogout={logout} loggingOut={loggingOut} />
+        <Header path={path} recruitingDetail={currentStudy?.status === 'Recruiting'} user={user} onLogin={() => openLogin()} onRegister={openRegistration} onLogout={logout} loggingOut={loggingOut} />
         {sessionError && <p className="container notice notice-error site-notice" role="alert">{sessionError}</p>}
         <AppBody key={user?.username ?? 'guest'} path={path} studies={studies} user={user}
           loadingSession={loadingSession} openLogin={openLogin} onSessionInvalid={clearExpiredSession} />
         <Footer />
-        {login && <TrialLoginDialog initialRole={login.role} onClose={() => setLogin(null)} onLogin={finishLogin} />}
+        {login && <TrialLoginDialog initialRole={login.role} initialRegister={login.register} onClose={() => setLogin(null)} onLogin={finishLogin} />}
       </div>
     </ThemeContext.Provider>
   )

@@ -296,3 +296,61 @@ test('admins can edit and delete studies while preserving past applications', as
   })
   assert.equal(decision.status, 200)
 })
+
+test('registered volunteers have isolated applications and account status takes effect immediately', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'biobank-accounts-'))
+  const file = join(directory, 'biobank.sqlite')
+  let server = await runServer(file)
+  t.after(async () => {
+    await server.close()
+    await rm(directory, { recursive: true, force: true })
+  })
+
+  const signIn = body => server.request('/session', { method: 'POST', body })
+  const register = (body) => server.request('/register', { method: 'POST', body })
+  const details = { username: 'Volunteer_1', password: 'Volunteer123', name: 'Fictional Volunteer' }
+  assert.equal((await register({ ...details, password: 'weakpass' })).status, 400)
+  const created = await register({ ...details, role: 'admin' })
+  assert.equal(created.status, 201)
+  assert.deepEqual(created.data.user, { username: 'volunteer_1', role: 'patient', name: details.name })
+  assert.equal((await register(details)).status, 409)
+  assert.equal((await signIn({ ...details, role: 'admin' })).status, 401)
+  assert.equal((await server.request('/admin/users', { cookie: created.cookie })).status, 403)
+  assert.equal((await server.request('/applications', {
+    method: 'POST', cookie: created.cookie, body: application,
+  })).status, 201)
+
+  const originalPatient = await signIn(patient)
+  assert.deepEqual((await server.request('/applications', { cookie: originalPatient.cookie })).data.applications, [])
+  const staff = await signIn(admin)
+  const adminUsers = (suffix, options = {}) => server.request('/admin/users' + suffix, { ...options, cookie: staff.cookie })
+  const setActive = (name, active) => adminUsers('/' + name, { method: 'PATCH', body: { active } })
+  assert.equal((await setActive('admin_1', false)).status, 403)
+  assert.equal((await setActive('volunteer_1', false)).data.user.active, false)
+  assert.equal((await server.request('/applications', { cookie: created.cookie })).status, 401)
+
+  await server.close()
+  server = await runServer(file)
+  assert.equal((await signIn({ ...details, role: 'patient' })).status, 403)
+  const accounts = (await adminUsers('')).data.users
+  assert.deepEqual(accounts.find(account => account.username === 'volunteer_1'), { ...created.data.user, active: false })
+  const reviewQueue = await server.request('/admin/applications', { cookie: staff.cookie })
+  assert.equal(reviewQueue.data.applications.length, 1)
+
+  assert.equal((await setActive('volunteer_1', true)).data.user.active, true)
+  assert.equal((await server.request('/applications', { cookie: created.cookie })).status, 401)
+  const newSession = await signIn({ ...details, role: 'patient' })
+  assert.equal((await server.request('/applications', { cookie: newSession.cookie })).data.applications.length, 1)
+})
+
+test('Swagger describes the existing study, application and account routes', async t => {
+  const server = await runServer(':memory:')
+  t.after(() => server.close())
+  const documentation = await server.request('/openapi.json')
+  assert.equal(documentation.status, 200)
+  assert.match(documentation.data.openapi, /^3\./)
+  assert.ok(documentation.data.paths['/studies'].get)
+  assert.ok(documentation.data.paths['/applications'].post.security)
+  assert.ok(documentation.data.paths['/admin/users/{username}'].patch.security)
+  assert.ok(documentation.data.paths['/register'].post.responses[201])
+})

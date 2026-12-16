@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import type { Role, User } from '../api'
 import useApplications from '../hooks/useApplications'
 import type { StudyCatalogActions } from '../hooks/useStudies'
+import AdminUsers from '../pages/AdminUsers'
 import StudyForm from '../pages/StudyForm'
 import ManageStudies from '../pages/ManageStudies'
 import ApplicationForm from '../pages/ApplicationForm'
@@ -29,8 +30,10 @@ export default function AppBody({ path, studies, user, loadingSession, openLogin
   const applicationStudyId = path === '/applications' ? params.get('study') : null
   const managingStudies = path === '/admin' && params.get('view') === 'studies'
   const editingStudyId = path === '/admin' ? params.get('edit') : null
+  const queuePage = path === '/admin/applications'
+  const usersPage = path === '/admin/users'
   const needsApplications = (path === '/applications' && user?.role === 'patient') ||
-    (path === '/admin' && !managingStudies && editingStudyId === null && user?.role === 'admin')
+    ((queuePage || (path === '/admin' && !managingStudies && editingStudyId === null)) && user?.role === 'admin')
   const applicationList = useApplications(user, needsApplications ? key : null, onSessionInvalid)
   const studyId = /^\/studies\/([^/]+)$/.exec(path)?.[1]
   let page: ReactNode
@@ -46,11 +49,11 @@ export default function AppBody({ path, studies, user, loadingSession, openLogin
   else if (path === '/recruiting' || path === '/studies' || studyId) {
     page = <ResearchStudies catalog={catalog} studyId={studyId} onApply={apply}
       view={studyId ? 'detail' : path === '/recruiting' ? 'recruiting' : 'library'} />
-  } else if (path === '/applications' || path === '/admin' || path === '/admin/studies/new') {
+  } else if (path === '/applications' || path === '/admin' || path === '/admin/studies/new' || queuePage || usersPage) {
     const addingStudy = path === '/admin/studies/new'
-    const admin = path === '/admin' || addingStudy
+    const admin = path === '/admin' || addingStudy || queuePage || usersPage
     const expectedRole = admin ? 'admin' : 'patient'
-    const adminTitle = addingStudy ? 'Add study' : editingStudyId !== null ? 'Edit study' : managingStudies ? 'Manage studies' : 'Admin dashboard'
+    const adminTitle = queuePage ? 'Applications' : usersPage ? 'Users' : addingStudy ? 'Add study' : editingStudyId !== null ? 'Edit study' : managingStudies ? 'Manage studies' : 'Admin dashboard'
     const title = admin ? adminTitle : applicationStudyId ? 'Apply for screening' : 'My Applications'
 
     if (loadingSession || user?.role !== expectedRole) {
@@ -61,7 +64,7 @@ export default function AppBody({ path, studies, user, loadingSession, openLogin
             ? <p role="status" className="muted">Checking your session…</p>
             : <div className="panel empty-state">
               <p>{admin ? 'Log in with the classroom admin account to manage studies and review applications.' :
-                'Log in with the classroom patient account to apply for screening or track an application.'}</p>
+                'Log in or create a volunteer account to apply for screening or track an application.'}</p>
               <button className="button button-primary" type="button"
                 onClick={() => openLogin(expectedRole, path + search)}>
                 {admin ? 'Log in as admin' : 'Log in as patient'} <Icon name="arrow" />
@@ -69,6 +72,8 @@ export default function AppBody({ path, studies, user, loadingSession, openLogin
             </div>}
         </section>
       )
+    } else if (usersPage) {
+      page = <AdminUsers user={user} onSessionInvalid={onSessionInvalid} />
     } else if (addingStudy) {
       page = <StudyForm onSaved={studies.saveStudy} refreshStudies={studies.refresh} />
     } else if (editingStudyId !== null) {
@@ -98,7 +103,7 @@ export default function AppBody({ path, studies, user, loadingSession, openLogin
           </div>}
         </section>
       )
-    } else page = <TrialApplications user={user} list={applicationList} catalog={catalog} />
+    } else page = <TrialApplications user={user} list={applicationList} catalog={catalog} queuePage={queuePage} />
   } else page = (
     <section className="container page-content">
       <div className="page-heading"><h1>Page not found</h1></div>
