@@ -6,31 +6,47 @@ In the prototype, enrolled participants would attend visits at the biobank in Sa
 
 ## Run locally
 
-Use Node.js 24 and npm. From the repository root, install both sets of dependencies.
+Use Node.js 24 and npm. Run the commands below from the repository root, the folder that contains `client/` and `server/`.
+
+### 1. Install dependencies
 
 ```bash
 npm --prefix server ci
 npm --prefix client ci
 ```
 
-Start the API and frontend in separate terminals.
+### 2. Start the backend in terminal 1
 
 ```bash
 npm --prefix server start
 ```
+
+Express listens on port **3001**. On the first run, SQLite creates `server/biobank.db`. Leave this terminal running.
+
+### 3. Start the frontend in terminal 2
 
 ```bash
 npm --prefix client run dev
 ```
 
-Open the local URL printed by Vite. Vite proxies API requests to port 3001. SQLite creates `server/biobank.db` on first run.
+Open the URL Vite prints, usually [http://localhost:5173](http://localhost:5173/). Vite forwards frontend requests for `/api` to Express on port 3001.
 
-To build and serve the frontend and API together, run these commands from the repository root and open [http://localhost:3001](http://localhost:3001).
+| What to open | URL |
+| --- | --- |
+| Website during development | [http://localhost:5173](http://localhost:5173/) |
+| Backend JSON response | [http://localhost:3001/api/studies](http://localhost:3001/api/studies) |
+| Swagger UI | [http://localhost:3001/api/docs](http://localhost:3001/api/docs) |
+
+### Run the built website and API together
+
+After installing dependencies, build the client and start Express. Stop any existing backend process with **Ctrl+C** before starting another one on port 3001.
 
 ```bash
 npm --prefix client run build
 npm --prefix server start
 ```
+
+Open [http://localhost:3001](http://localhost:3001/). Express serves the built website from `client/dist` when that directory contains `index.html`. This is why the website can also appear on port 3001 after a build. The backend endpoints are still under `/api`, and the built website runs without a separate Vite process.
 
 ## Demo accounts
 
