@@ -5,6 +5,7 @@ const { existsSync } = require('node:fs')
 const { registerSessions } = require('./session.cjs')
 const registerApplications = require('./applications.cjs')
 const registerStudies = require('./studies.cjs')
+const registerDocs = require('./docs.cjs')
 
 function createApp(databasePath = process.env.BIOBANK_DB_PATH || path.join(__dirname, 'biobank.db')) {
   const app = express()
@@ -24,6 +25,7 @@ function createApp(databasePath = process.env.BIOBANK_DB_PATH || path.join(__dir
   registerSessions(app, db)
   const isRecruitingStudy = registerStudies(app, db)
   registerApplications(app, db, isRecruitingStudy)
+  registerDocs(app)
 
   app.use('/api', (_req, res) => {
     res.status(404).json({ message: 'API route not found.' })

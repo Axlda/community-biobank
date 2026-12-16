@@ -67,10 +67,11 @@ function ApplicationDetails({ item, showName }: { item: Application; showName: b
   )
 }
 
-export default function TrialApplications({ user, list, catalog }: { user: User; list: ApplicationList; catalog: StudyCatalog }) {
+export default function TrialApplications({ user, list, catalog, queuePage = false }: { user: User; list: ApplicationList; catalog: StudyCatalog; queuePage?: boolean }) {
   const [searchParams] = useSearchParams()
   const admin = user.role === 'admin'
   const { endpoint, applications, loading, loadError, refreshing, updateApplications } = list
+  const [statusFilter, setStatusFilter] = useState('all')
   const [error, setError] = useState('')
   const [feedback, setFeedback] = useState(
     !admin && searchParams.get('submitted') === '1' ? 'Application submitted.' : '',
@@ -138,6 +139,10 @@ export default function TrialApplications({ user, list, catalog }: { user: User;
     setError('')
   }
 
+  const visibleApplications = admin
+    ? applications.filter(item => statusFilter === 'all' || item.status === statusFilter)
+      .sort((left, right) => Number(right.status === 'submitted') - Number(left.status === 'submitted'))
+    : applications
   const pending = applications.filter(item => item.status === 'submitted').length
   const invited = applications.filter(item => item.status === 'invited').length
   const listedIds = catalog.status === 'ready' ? new Set(catalog.studies.map(study => study.id)) : null
@@ -148,7 +153,7 @@ export default function TrialApplications({ user, list, catalog }: { user: User;
       <header className="page-heading heading-with-action">
         <div>
           <p className="eyebrow">{admin ? 'Study team · Demo admin' : `Signed in as ${user.name} · Fictional patient`}</p>
-          <h1>{admin ? 'Admin dashboard' : 'My Applications'}</h1>
+          <h1>{admin ? queuePage ? 'Applications' : 'Admin dashboard' : 'My Applications'}</h1>
           <p>{admin ? 'Review fictional applications and record screening decisions.' :
             'Track your screening applications and cancel an active application.'}</p>
         </div>
@@ -172,6 +177,15 @@ export default function TrialApplications({ user, list, catalog }: { user: User;
               <span className="tag tag-amber">Pending <strong>{pending}</strong></span>
               <span className="tag tag-green">Invited <strong>{invited}</strong></span></div>
           : <span />}
+        {admin && (
+          <label className="field-label queue-filter">
+            Application status
+            <select value={statusFilter} onChange={event => setStatusFilter(event.target.value)}>
+              <option value="all">All statuses</option>
+              {Object.entries(statuses).map(([status, info]) => <option key={status} value={status}>{info.title}</option>)}
+            </select>
+          </label>
+        )}
         <button className="button button-secondary" type="button" disabled={busy || refreshing} onClick={refresh}>
           <Icon name="refresh" /> Refresh {admin ? 'queue' : 'applications'}
         </button>
@@ -185,8 +199,10 @@ export default function TrialApplications({ user, list, catalog }: { user: User;
               <p>{admin ? 'New patient applications will appear here.' : 'Choose a recruiting study to apply for screening.'}</p>
               {!admin && <Link className="text-link" to="/recruiting">Browse recruiting studies</Link>}
             </div>
-          : <div className="content-stack">
-              {applications.map(item => (
+          : visibleApplications.length === 0
+            ? <div className="panel empty-state"><h2>No applications match this status</h2></div>
+            : <div className="content-stack">
+              {visibleApplications.map(item => (
                 <article className="panel application-card" key={item.id}>
                   <header className="application-card-heading">
                     <div>
