@@ -49,6 +49,9 @@ export default function App() {
     const isInitialPage = previous === null
     previousLocation.current = location
 
+    // Typing in the Study Library search only changes ?q=, so keep focus in the search box.
+    if (previous?.pathname === location.pathname && path === '/studies') return
+
     const main = document.getElementById('main-content')
     if (!isInitialPage) main?.focus({ preventScroll: true })
 
@@ -66,7 +69,7 @@ export default function App() {
       )
       return () => animation?.cancel()
     }
-  }, [location, navigationType])
+  }, [location, navigationType, path])
 
   useEffect(() => {
     localStorage.setItem('biobank-theme', dark ? 'dark' : 'light')

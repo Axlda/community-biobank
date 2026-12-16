@@ -1,4 +1,4 @@
-import { Link, useLocation } from 'react-router'
+import { Link, useLocation, useNavigationType, useSearchParams } from 'react-router'
 import { useRef, useState } from 'react'
 import Icon from '../components/Icon'
 import type { Study, StudyCatalog } from '../hooks/useStudies'
@@ -103,8 +103,29 @@ function StudyDetail({ study, onApply }: { study: Study; onApply: (id: number) =
 }
 
 export default function ResearchStudies({ catalog, view, studyId, onApply }: Props) {
-  const [query, setQuery] = useState('')
+  const location = useLocation()
+  const navigationType = useNavigationType()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const urlQuery = searchParams.get('q') ?? ''
+  const [query, setQuery] = useState(urlQuery)
+  const [locationKey, setLocationKey] = useState(location.key)
   const searchInput = useRef<HTMLInputElement>(null)
+
+  // Typing replaces the URL, so the box already shows the latest text. Any other
+  // navigation (a direct link, Back, Forward, or a header link) loads the term from q.
+  if (location.key !== locationKey) {
+    setLocationKey(location.key)
+    if (navigationType !== 'REPLACE') setQuery(urlQuery)
+  }
+
+  function updateSearch(value: string) {
+    setQuery(value)
+    setSearchParams(params => {
+      if (value) params.set('q', value)
+      else params.delete('q')
+      return params
+    }, { replace: true })
+  }
 
   if (view === 'detail' && catalog.status === 'ready') {
     const study = catalog.studies.find(item => String(item.id) === studyId)
@@ -134,10 +155,10 @@ export default function ResearchStudies({ catalog, view, studyId, onApply }: Pro
           <div className="search-row">
             <div className="search-field"><Icon name="search" />
               <input id="study-search" type="search" placeholder="Try diabetes" ref={searchInput}
-                value={query} onChange={event => setQuery(event.target.value)} />
+                value={query} onChange={event => updateSearch(event.target.value)} />
             </div>
             <button className="button button-secondary" type="button" onClick={() => {
-              setQuery('')
+              updateSearch('')
               searchInput.current?.focus()
             }}>Clear search</button>
           </div>
