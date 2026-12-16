@@ -29,7 +29,6 @@ export default function Header({ path, recruitingDetail, onLogin, onLogout, user
     <header className="site-header">
       <div className="container header-inner">
         <Link className="wordmark" to="/">
-          <span className="wordmark-icon"><Icon name="mark" size={22} /></span>
           Community Biobank
         </Link>
         <nav className="site-nav" aria-label="Main navigation">
