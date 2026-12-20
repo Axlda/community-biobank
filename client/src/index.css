@@ -83,7 +83,7 @@
 }
 
 .container {
-  width: min(100% - 48px, 1216px);
+  width: min(100% - 48px, 1500px);
   margin-inline: auto;
 }
 
@@ -231,8 +231,7 @@ button:disabled { cursor: default; opacity: .65; }
 .home-hero > .container { padding-block: 60px 48px; }
 .hero-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.33fr) minmax(0, 1fr);
-  align-items: center;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);  align-items: center;
   gap: clamp(1.75rem, 5vw, 4rem);
 }
 .hero-copy { padding-block: .3rem; }
