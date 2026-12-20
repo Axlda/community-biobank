@@ -140,15 +140,34 @@ function registerApplications(app, db, isRecruitingStudy) {
     if (previous.status === 'withdrawn') {
       return res.status(409).json({ message: 'The patient canceled this application.' })
     }
-    if (previous.status === status) return res.json({ application: previous })
+    const decisionNote = status === 'invitation_cancelled' ? null : note || null
+
+    // Allow identical retries but reject conflicting decision notes.
+    if (previous.status === status) {
+      if (previous.decisionNote !== decisionNote) {
+        return res.status(409).json({ message: changedMessage })
+      }
+
+      return res.json({ application: previous })
+    }
+
+    // Prevent administrators from overwriting a newer decision.
     if (expectedStatus !== undefined && expectedStatus !== previous.status) {
       return res.status(409).json({ message: changedMessage })
     }
-    if (status === 'invitation_cancelled' && previous.status !== 'invited') {
-      return res.status(409).json({ message: 'Only an active screening invitation can be canceled.' })
+
+    // Only recruiting studies can issue new invitations.
+    if (status === 'invited' && !isRecruitingStudy(previous.studyId)) {
+      return res.status(409).json({
+        message: 'This study is no longer recruiting.'
+      })
     }
 
-    const decisionNote = status === 'invitation_cancelled' ? null : note || null
+    if (status === 'invitation_cancelled' && previous.status !== 'invited') {
+      return res.status(409).json({
+        message: 'Only an active screening invitation can be canceled.'
+      })
+    }
     const result = decide.run(status, decisionNote, new Date().toISOString(), req.params.id, previous.status, status)
     if (!result.changes) {
       if (status === 'invited' && find.get(req.params.id)?.status === previous.status) {
