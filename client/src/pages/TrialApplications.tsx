@@ -151,6 +151,16 @@ export default function TrialApplications({ user, list, catalog, queuePage = fal
   const listedIds = catalog.status === 'ready' ? new Set(catalog.studies.map(study => study.id)) : null
   const isListed = (id: number) => listedIds?.has(id) ?? true
 
+    const recruitingIds = new Set(
+    catalog.status === 'ready'
+      ? catalog.studies
+          .filter(study => study.status === 'Recruiting' && study.demo)
+          .map(study => study.id)
+      : []
+  )
+
+  const isRecruiting = (id: number) => recruitingIds.has(id)
+
   return (
     <section className="container page-content dashboard">
       <header className="page-heading heading-with-action">
@@ -234,8 +244,18 @@ export default function TrialApplications({ user, list, catalog, queuePage = fal
                             ? <Link className="text-link" to={`/studies/${item.studyId}`}>Review study details</Link>
                             : <p className="muted">Study removed from the public catalog.</p>}
                           <div className="button-row">
-                            <button type="button" className="button button-primary" disabled={busy || item.status === 'invited'}
-                              onClick={() => recordDecision(item, 'invited')}>Invite for screening</button>
+                            <button
+                              type="button"
+                              className="button button-primary"
+                              disabled={
+                                busy ||
+                                item.status === 'invited' ||
+                                !isRecruiting(item.studyId)
+                              }
+                              onClick={() => recordDecision(item, 'invited')}
+                            >
+                              Invite for screening
+                            </button>
                             <button type="button" className="button button-danger" disabled={busy || item.status === 'ineligible'}
                               onClick={() => recordDecision(item, 'ineligible')}>Mark as ineligible</button>
                             <button type="button" className="button button-secondary" disabled={busy || item.status !== 'invited'}
@@ -250,9 +270,24 @@ export default function TrialApplications({ user, list, catalog, queuePage = fal
                       {item.decisionNote && <p className="notice status-message">Study team note: {item.decisionNote}</p>}
                       <ApplicationDetails item={item} showName />
                       <div className="application-card-footer">
-                        {isListed(item.studyId)
-                          ? <Link className="text-link" to={`/studies/${item.studyId}`}>Study details and compensation</Link>
-                          : <p className="muted">Study removed from the public catalog.</p>}
+                          {isListed(item.studyId) ? (
+                            <Link
+                              className="text-link"
+                              to={`/studies/${item.studyId}`}
+                            >
+                              Review study details
+                            </Link>
+                          ) : (
+                            <p className="muted">
+                              Study removed from the public catalog.
+                            </p>
+                          )}
+
+                          {catalog.status === 'ready' && !isRecruiting(item.studyId) && (
+                            <p className="muted">
+                              This study is no longer recruiting. New invitations are unavailable.
+                            </p>
+                          )}
                         {(item.status === 'submitted' || item.status === 'invited') && (
                           <button className="button button-danger" type="button" disabled={busy}
                             onClick={() => { setError(''); setConfirmation({ kind: 'withdraw', application: item }) }}>

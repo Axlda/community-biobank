@@ -141,7 +141,7 @@ export default function App() {
         {sessionError && <p className="container notice notice-error site-notice" role="alert">{sessionError}</p>}
         <AppBody key={user?.username ?? 'guest'} path={path} studies={studies} user={user}
           loadingSession={loadingSession} openLogin={openLogin} onSessionInvalid={clearExpiredSession} />
-        <Footer />
+        <Footer admin={user?.role === 'admin'} />
         {showLogoutDialog && user && (
         <LogoutDialog
           onClose={() => setShowLogoutDialog(false)}
