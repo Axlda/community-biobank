@@ -592,3 +592,15 @@ textarea { resize: vertical; }
 .queue-filter {
   min-width: 12rem;
 }
+
+.footer-contact {
+  display: flex;
+  flex-direction: row;
+  gap: 10px;
+  font-size: 0.88rem;
+  color: var(--body);
+}
+
+.footer-contact a:hover {
+  text-decoration: underline;
+}
