@@ -72,7 +72,7 @@ export default function Home({ catalog }: { catalog: StudyCatalog }) {
             </article>
 
             <article className="pathway-card">
-              <img src="/images/research-laboratory.webp" alt="A researcher organizing sample tubes in a laboratory" width="1200" height="800" loading="lazy" />
+              <img src="/images/research-laboratory.png" alt="A researcher organizing sample tubes in a laboratory" width="1200" height="800" loading="lazy" />
               <div className="pathway-copy">
                 <p className="eyebrow"><Icon name="book" /> For outside researchers</p>
                 <h3>Search completed studies and read their findings</h3>

@@ -18,8 +18,8 @@ export default function Footer({ admin }: Props) {
 
           <p>
             {admin
-              ? 'Staff dashboard · Community Biobank'
-              : 'CS412 classroom prototype · Sarajevo, Bosnia and Herzegovina'}
+              ? 'Staff dashboard | Community Biobank'
+              : 'Sarajevo, Bosnia and Herzegovina'}
           </p>
         </div>
 
