@@ -57,15 +57,6 @@ Open [http://localhost:3001](http://localhost:3001/). Express serves the built w
 
 These are classroom credentials. Visitors can also select **Register** to create a volunteer account and sign in. Staff accounts are provisioned separately. Set `DEMO_PATIENT_PASSWORD` and `DEMO_ADMIN_PASSWORD` to override them. When hosting behind HTTPS, set `SESSION_COOKIE_SECURE=1`. Use `BIOBANK_DB_PATH` to start an independent demo database.
 
-## Presentation walkthrough
-
-1. Open **Q&A** and expand the questions about study medication and screening. Follow an in-site link to **Be a volunteer**.
-2. Open **Community Treatment Study**. Show eligibility, what visits involve, and compensation. Select **Apply for screening**, register or log in as a volunteer, and enter a fictional name, email address, and health information. The patient sees **Pending review** in **My Applications**.
-3. Sign out. Open **Log in** in the header and select **Log in as admin**. The staff dashboard lists pending applications first. Use **Applications** and the status filter to find and open the patient’s application. The admin can invite the patient, mark them as ineligible, revise a decision, or cancel an active invitation.
-4. Open **Users** to find the volunteer account. Staff can deactivate or reactivate volunteer accounts while keeping their applications in the review history. Sign back in as the patient and show the latest decision in **My Applications**. The patient can cancel an active application.
-5. Open the public **Study Library** and search for `diabetes`. Point out the fictional **Community Health Sample Study** in the topic matches. Open the published **Diabetes Prevention Program** to read its methods, findings, and original-paper link.
-
-To start over, use **Clear all applications** in the admin dashboard and confirm the reset. It deletes the fictional applications and decisions. The study catalog and demo accounts remain available. Applications from the earlier browser-only demo stay local to that browser and are not imported into SQLite.
 
 ## Manage studies
 
